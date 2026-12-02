@@ -389,7 +389,7 @@ export function LakeClient(props: LakeClientProps) {
                         onClick={() => setVaraId(rod.id)}
                         disabled={!rod.owned}
                         className={`tile flex items-center gap-2.5 px-2.5 py-2 text-left ${
-                          active ? "ring-2 ring-[#f3c34d] ring-offset-2 ring-offset-[#f8ecd3]" : ""
+                          active ? "border-water-400/60 ring-2 ring-water-400/40 ring-offset-2 ring-offset-[#0b0912]" : ""
                         }`}
                       >
                         <span className="tile-sprite h-9 w-9 text-water-700">
@@ -454,7 +454,7 @@ export function LakeClient(props: LakeClientProps) {
                       className={`rounded-md border-2 px-2 py-0.5 font-display text-xs ${
                         session.attempts > 0
                           ? "border-leaf-600/60 bg-leaf-300/60 text-leaf-600"
-                          : "border-ink/20 bg-white/60 text-ink/50"
+                          : "border-white/10 bg-white/[0.05] text-ink/50"
                       }`}
                     >
                       {formatNumber(session.attempts)}
@@ -490,7 +490,7 @@ export function LakeClient(props: LakeClientProps) {
           ) : (
             <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-md border-2 border-ink/60 bg-sand-200/70 text-ink/60">
+                <span className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-ink/60">
                   <FishIcon size={18} />
                 </span>
                 <div>
@@ -617,7 +617,7 @@ export function LakeClient(props: LakeClientProps) {
                 {props.visitantes.slice(0, 4).map((visitante, index) => (
                   <li
                     key={`${visitante.nick}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs"
                   >
                     <Link href={`/profile/${visitante.nick}`} className="truncate font-semibold hover:underline">
                       @{visitante.nick}
@@ -644,7 +644,7 @@ export function LakeClient(props: LakeClientProps) {
           </Card>
 
           <Card title="Velho Pescador" eyebrow="Conselhos do lago" icon={<SparkIcon size={16} />}>
-            <p className="rounded-md border-2 border-ink/15 bg-white/65 px-3 py-2 text-sm italic leading-relaxed text-ink/75">
+            <p className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm italic leading-relaxed text-ink/75">
               {npc ?? "“Peixe grande não tem pressa, filho. Deixe a vara e vá viver.”"}
             </p>
             <Button size="sm" variant="ghost" className="mt-2" onClick={pedirDica} loading={busy === "npc"}>
@@ -671,7 +671,7 @@ export function LakeClient(props: LakeClientProps) {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-lg border-[3px] border-ink bg-cream px-4 py-3 text-sm text-ink shadow-[0_6px_0_rgba(8,18,24,.55)] md:bottom-6"
+          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-pop rounded-2xl border border-white/15 bg-[#121020]/95 px-4 py-3 text-sm text-ink shadow-[0_24px_48px_-20px_#000] backdrop-blur-xl md:bottom-6"
         >
           {toast}
         </div>
@@ -717,7 +717,7 @@ export function LakeClient(props: LakeClientProps) {
               <h3 className="eyebrow mb-2 text-ink/45">O que subiu na rede</h3>
               <ul className="grid gap-1.5 sm:grid-cols-2">
                 {relatorio.drops.length === 0 && (
-                  <li className="rounded-md border-2 border-ink/10 bg-white/60 px-3 py-2 text-sm text-ink/60">
+                  <li className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-ink/60">
                     Só água. Acontece.
                   </li>
                 )}

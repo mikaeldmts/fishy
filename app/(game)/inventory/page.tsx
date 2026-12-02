@@ -116,7 +116,7 @@ export default async function InventoryPage() {
                       <p className="truncate font-display text-[13px] leading-tight text-ink">
                         {entry.item.nome}
                       </p>
-                      <span className="rounded-sm border-2 border-ink/25 bg-white/70 px-1.5 font-display text-[10px] text-ink/60">
+                      <span className="rounded-md border border-white/10 bg-white/[0.06] px-1.5 font-display text-[10px] text-ink/60">
                         x{entry.quantidade}
                       </span>
                     </div>

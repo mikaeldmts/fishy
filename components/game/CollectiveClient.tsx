@@ -412,7 +412,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     className={`rounded-md border-2 px-2 py-2 text-center ${
                       atingido
                         ? "border-leaf-600/50 bg-leaf-300/40"
-                        : "border-ink/15 bg-white/50"
+                        : "border-white/10 bg-white/[0.04]"
                     }`}
                   >
                     <marco.Icon size={16} className={`mx-auto ${atingido ? "text-leaf-600" : "text-ink/35"}`} />
@@ -433,29 +433,29 @@ export function CollectiveClient(props: CollectiveClientProps) {
         <aside className="min-w-0 space-y-4">
           <Card title="Bônus ativos" eyebrow="Calculados no servidor" icon={<SparkIcon size={16} />} subtitle={props.bonus.descricao}>
             <ul className="space-y-1.5 text-sm text-ink/75">
-              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+              <li className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
                 <span className="flex items-center gap-1.5">
-                  <FishIcon size={13} className="text-water-600" /> Raro
+                  <FishIcon size={13} className="text-water-300" /> Raro
                 </span>
-                <strong className="font-display text-water-700">+{Math.round(props.bonus.raroBonus * 100)}%</strong>
+                <strong className="font-display text-water-200">+{Math.round(props.bonus.raroBonus * 100)}%</strong>
               </li>
-              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+              <li className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
                 <span className="flex items-center gap-1.5">
-                  <SparkIcon size={13} className="text-gold-500" /> Cardume Dourado
+                  <SparkIcon size={13} className="text-gold-300" /> Cardume Dourado
                 </span>
-                <strong className="font-display text-gold-600">
+                <strong className="font-display text-gold-300">
                   {props.bonus.doubleReward ? "2x" : "inativo"}
                 </strong>
               </li>
-              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+              <li className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
                 <span className="flex items-center gap-1.5">
-                  <WavesIcon size={13} className="text-rune-600" /> Boss
+                  <WavesIcon size={13} className="text-rune-300" /> Boss
                 </span>
-                <strong className="font-display text-rune-600">
+                <strong className="font-display text-rune-300">
                   {Math.round(props.bonus.bossChance * 100)}%
                 </strong>
               </li>
-              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+              <li className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1">
                 <span className="flex items-center gap-1.5">
                   <ChestIcon size={13} className="text-wood-600" /> Baú coletivo
                 </span>
@@ -486,7 +486,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     className={`flex items-center gap-2 rounded-md border-2 px-2 py-1 text-sm ${
                       membro.nick === props.nick
                         ? "border-gold-500/60 bg-gold-300/25"
-                        : "border-ink/10 bg-white/50"
+                        : "border-white/10 bg-white/[0.04]"
                     }`}
                   >
                     <span className="w-4 text-center font-display text-[11px] text-ink/40">{index + 1}</span>
@@ -527,7 +527,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-lg border-[3px] border-ink bg-cream px-4 py-3 text-sm text-ink shadow-[0_6px_0_rgba(8,18,24,.55)] md:bottom-6"
+          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-pop rounded-2xl border border-white/15 bg-[#121020]/95 px-4 py-3 text-sm text-ink shadow-[0_24px_48px_-20px_#000] backdrop-blur-xl md:bottom-6"
         >
           {toast}
         </div>

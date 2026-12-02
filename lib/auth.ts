@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { House, User } from "@prisma/client";
 import { db } from "./db";
 
@@ -70,7 +71,13 @@ export async function destroySession(): Promise<void> {
  * Sem sessão válida retorna null: as páginas redirecionam para /sign-in e as
  * APIs respondem 401.
  */
-export async function getSessionUser(): Promise<SessionUser | null> {
+/**
+ * Usuário da sessão (cookie -> tabela sessions -> Neon).
+ *
+ * `cache()` deduplica a consulta entre layout e página na mesma requisição e o
+ * heartbeat não bloqueia a resposta — eram dois round-trips extras por clique.
+ */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -90,18 +97,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     return null;
   }
 
-  // heartbeat leve para "usuários online hoje" no admin
-  try {
-    await db.user.update({
-      where: { id: session.user.id },
-      data: { lastSeenAt: new Date() },
-    });
-  } catch {
-    // não bloqueia a request
+  // heartbeat leve para "usuários online hoje" no admin (no máximo 1x/5min)
+  if (Date.now() - session.user.lastSeenAt.getTime() > 5 * 60 * 1000) {
+    void db.user
+      .update({ where: { id: session.user.id }, data: { lastSeenAt: new Date() } })
+      .catch(() => undefined);
   }
 
   return session.user;
-}
+});
 
 /** Igual ao getSessionUser, mas garante casa criada e não nulo. */
 export async function requireSessionUser(): Promise<SessionUser | null> {
@@ -127,27 +131,28 @@ export async function getPublicProfile(nick: string) {
   });
   if (!user) return null;
 
-  const topCatches = await db.catchLog.findMany({
-    where: { userId: user.id },
-    orderBy: [{ raridade: "desc" }, { createdAt: "asc" }],
-    include: { item: true },
-    take: 300,
-  });
+  const [topCatches, totalSeconds, horas] = await Promise.all([
+    db.catchLog.findMany({
+      where: { userId: user.id },
+      orderBy: [{ raridade: "desc" }, { createdAt: "asc" }],
+      include: { item: true },
+      take: 300,
+    }),
+    db.fishingSession.aggregate({
+      where: { userId: user.id, isActive: false },
+      _sum: { attempts: true },
+    }),
+    db.$queryRaw<{ segundos: number | bigint }[]>`
+      SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE("collectedAt", now()) - "startedAt"))), 0)::bigint AS segundos
+      FROM fishing_sessions
+      WHERE "userId" = ${user.id} AND "isActive" = false
+    `,
+  ]);
+
   const seen = new Set<string>();
   const top3 = topCatches
     .filter((c) => (seen.has(c.itemId) ? false : (seen.add(c.itemId), true)))
     .slice(0, 3);
-
-  const totalSeconds = await db.fishingSession.aggregate({
-    where: { userId: user.id, isActive: false },
-    _sum: { attempts: true },
-  });
-
-  const horas = await db.$queryRaw<{ segundos: number | bigint }[]>`
-    SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE("collectedAt", now()) - "startedAt"))), 0)::bigint AS segundos
-    FROM fishing_sessions
-    WHERE "userId" = ${user.id} AND "isActive" = false
-  `;
 
   return {
     id: user.id,

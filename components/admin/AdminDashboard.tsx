@@ -913,7 +913,7 @@ export function AdminDashboard({ adminNick }: { adminNick: string }) {
       </Modal>
 
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-[110] w-[92%] max-w-lg -translate-x-1/2 rounded-pixel border-[3px] border-ink bg-cream px-4 py-3 text-sm shadow-pixel">
+        <div className="fixed bottom-6 left-1/2 z-[110] w-[92%] max-w-lg -translate-x-1/2 rounded-2xl border border-white/15 bg-[#121020] px-4 py-3 text-sm text-ink shadow-[0_24px_48px_-20px_#000]">
           {toast}
         </div>
       )}

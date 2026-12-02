@@ -29,36 +29,71 @@ export interface PhaserGameProps {
   className?: string;
 }
 
-const BIOME_VISUALS: Record<
-  string,
-  { skyTop: number; skyBottom: number; water: number; waterDeep: number; land: number; sand: number; glow: number }
-> = {
+interface BiomeVisual {
+  skyTop: number;
+  skyMid: number;
+  skyBottom: number;
+  mountainFar: number;
+  mountainNear: number;
+  water: number;
+  waterDeep: number;
+  waterLight: number;
+  land: number;
+  sand: number;
+  glow: number;
+  grass: number;
+  aurora: number[];
+  night: boolean;
+}
+
+const BIOME_VISUALS: Record<string, BiomeVisual> = {
   Floresta: {
-    skyTop: 0x1f7188,
-    skyBottom: 0x74d3e3,
-    water: 0x2b93ab,
-    waterDeep: 0x1a5668,
-    land: 0x58a04c,
-    sand: 0xe3c184,
-    glow: 0xf7cf62,
+    skyTop: 0x120d24,
+    skyMid: 0x2b1e4a,
+    skyBottom: 0x6d4a7c,
+    mountainFar: 0x2a2144,
+    mountainNear: 0x1c1730,
+    water: 0x1d5f6b,
+    waterDeep: 0x0c3441,
+    waterLight: 0x4fd1c5,
+    land: 0x2f5f45,
+    sand: 0x6b5a45,
+    glow: 0xffd166,
+    grass: 0x1a3a2c,
+    aurora: [0x8b5cf6, 0xf0abfc, 0x38bdf8],
+    night: true,
   },
   Gelo: {
-    skyTop: 0x74d3e3,
-    skyBottom: 0xd7f4f9,
-    water: 0x74d3e3,
-    waterDeep: 0x2b93ab,
-    land: 0xd7f4f9,
-    sand: 0xfff8e7,
-    glow: 0xffffff,
+    skyTop: 0x0e1a33,
+    skyMid: 0x1d3a5c,
+    skyBottom: 0x6aa9c9,
+    mountainFar: 0x2f5375,
+    mountainNear: 0x1d3552,
+    water: 0x2a7f9e,
+    waterDeep: 0x123a52,
+    waterLight: 0xa5f3fc,
+    land: 0x9fd7e8,
+    sand: 0xdfeef7,
+    glow: 0xbfe9ff,
+    grass: 0x2f6a7c,
+    aurora: [0x7dd3fc, 0xc4b5fd, 0xa5f3fc],
+    night: true,
   },
   Vulcanico: {
-    skyTop: 0x6d4fbc,
-    skyBottom: 0xef7d5b,
-    water: 0x6d4fbc,
-    waterDeep: 0x102a36,
-    land: 0x5c6773,
-    sand: 0x8a5a3b,
-    glow: 0xef7d5b,
+    skyTop: 0x1c0f1f,
+    skyMid: 0x481d3b,
+    skyBottom: 0x9c3f46,
+    mountainFar: 0x3a1b2f,
+    mountainNear: 0x24101f,
+    water: 0x3a2350,
+    waterDeep: 0x160f22,
+    waterLight: 0xff9a6b,
+    land: 0x4a2a2a,
+    sand: 0x6b3a2f,
+    glow: 0xff9a6b,
+    grass: 0x2a1620,
+    aurora: [0xff7ab6, 0xff9a6b, 0xa78bfa],
+    night: true,
   },
 };
 
@@ -84,7 +119,11 @@ export default function PhaserGame({
   const ghostsRef = useRef(ghosts);
   ghostsRef.current = ghosts;
   const ghostKey = useMemo(
-    () => ghosts.map((g) => `${g.nick}:${g.characterId}:${g.skinId}:${g.level ?? 0}:${g.pescando ? 1 : 0}`).join("|"),
+    () =>
+      ghosts
+        .slice(0, 24)
+        .map((g) => `${g.nick}:${g.characterId}:${g.skinId}:${g.level ?? 0}:${g.pescando ? 1 : 0}`)
+        .join("|"),
     [ghosts],
   );
 
@@ -99,232 +138,503 @@ export default function PhaserGame({
         if (destroyed || !containerRef.current) return;
 
         const W = 960;
-        const H = 440;
+        const H = 460;
         const palette = BIOME_VISUALS[bioma] ?? BIOME_VISUALS.Floresta;
-        const horizon = mode === "collective" ? 188 : 212;
+        const horizon = mode === "collective" ? 168 : 182;
+        const dockY = horizon + 52;
         const tint = (hex: string) => Phaser.Display.Color.HexStringToColor(hex).color;
 
         const sceneConfig = {
-          key: "FishyLakeScene",
+          key: `FishyLake-${Math.random().toString(36).slice(2)}`,
           create(this: any) {
             const scene = this;
-            const state: any = { bobber: { x: 0, y: 0 }, time: 0 };
+            const state: any = { bobber: { x: 0, y: 0 }, t: 0 };
 
-            scene.cameras.main.fadeIn(350, 10, 26, 34);
+            scene.cameras.main.fadeIn(380, 5, 4, 9);
 
-            /* ---------------- texturas procedurais do cenário ---------------- */
-            if (!scene.textures.exists("fishy-water")) {
+            /* ---------------------------------------------------------- */
+            /* texturas                                                    */
+            /* ---------------------------------------------------------- */
+            if (!scene.textures.exists("fy-water")) {
               const wg = scene.make.graphics({ x: 0, y: 0, add: false });
               wg.fillStyle(palette.water, 1).fillRect(0, 0, 64, 64);
               for (let row = 0; row < 8; row++) {
-                wg.fillStyle(palette.waterDeep, 0.55).fillRect(0, row * 8 + 3, 64, 2);
-                wg.fillStyle(0xffffff, 0.12).fillRect((row % 2) * 12, row * 8, 26, 1);
+                wg.fillStyle(palette.waterDeep, 0.5).fillRect(0, row * 8 + 3, 64, 2);
+                wg.fillStyle(palette.waterLight, 0.16).fillRect((row % 2) * 14, row * 8 + 1, 22, 1);
               }
-              wg.generateTexture("fishy-water", 64, 64);
+              wg.fillStyle(0xffffff, 0.08).fillRect(0, 0, 64, 1);
+              wg.generateTexture("fy-water", 64, 64);
               wg.destroy();
             }
-            if (!scene.textures.exists("fishy-spark")) {
+            if (!scene.textures.exists("fy-spark")) {
               const sg = scene.make.graphics({ x: 0, y: 0, add: false });
               sg.fillStyle(0xffffff, 1).fillRect(0, 0, 4, 4);
-              sg.generateTexture("fishy-spark", 4, 4);
+              sg.fillStyle(0xffffff, 0.5).fillRect(1, 0, 2, 4);
+              sg.generateTexture("fy-spark", 4, 4);
               sg.destroy();
             }
-            if (!scene.textures.exists("fishy-fish")) {
+            if (!scene.textures.exists("fy-fish")) {
               const fg = scene.make.graphics({ x: 0, y: 0, add: false });
-              fg.fillStyle(0x0d1b24, 1).fillRect(0, 2, 12, 5);
-              fg.fillStyle(0x0d1b24, 1).fillRect(10, 0, 4, 9);
-              fg.generateTexture("fishy-fish", 16, 10);
+              fg.fillStyle(0x0b0a14, 1).fillRect(0, 2, 12, 5);
+              fg.fillStyle(0x0b0a14, 1).fillRect(10, 0, 4, 9);
+              fg.generateTexture("fy-fish", 16, 10);
               fg.destroy();
             }
+            if (!scene.textures.exists("fy-firefly")) {
+              const ff = scene.make.graphics({ x: 0, y: 0, add: false });
+              ff.fillStyle(0xfff3b0, 1).fillRect(0, 0, 3, 3);
+              ff.fillStyle(0xffffff, 0.6).fillRect(1, 0, 1, 1);
+              ff.generateTexture("fy-firefly", 3, 3);
+              ff.destroy();
+            }
 
-            /* ---------------- céu ---------------- */
-            const sky = scene.add.graphics();
+            const addSpark = (x: number, y: number, color: number, radius = 3) => {
+              const g = scene.add.graphics({ x, y }).setDepth(24);
+              g.fillStyle(color, 0.9).fillRect(-radius, -1, radius * 2, 2);
+              g.fillStyle(color, 0.9).fillRect(-1, -radius, 2, radius * 2);
+              g.fillStyle(0xffffff, 0.8).fillRect(-1, -1, 2, 2);
+              scene.tweens.add({
+                targets: g,
+                alpha: { from: 0.9, to: 0.15 },
+                scale: { from: 1, to: 0.6 },
+                duration: 900 + Math.random() * 900,
+                yoyo: true,
+                repeat: -1,
+                delay: Math.random() * 800,
+                ease: "Sine.easeInOut",
+              });
+              return g;
+            };
+
+            /* ---------------------------------------------------------- */
+            /* céu, aurora, estrelas, lua                                  */
+            /* ---------------------------------------------------------- */
+            const sky = scene.add.graphics().setDepth(0);
             const top = Phaser.Display.Color.ValueToColor(palette.skyTop);
+            const mid = Phaser.Display.Color.ValueToColor(palette.skyMid);
             const bottom = Phaser.Display.Color.ValueToColor(palette.skyBottom);
-            const bands = 24;
+            const bands = 26;
             for (let i = 0; i < bands; i++) {
-              const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, bottom, bands - 1, i);
+              const t = i / (bands - 1);
+              const a = t < 0.55 ? top : mid;
+              const b = t < 0.55 ? mid : bottom;
+              const localT = t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45;
+              const c = Phaser.Display.Color.Interpolate.ColorWithColor(a, b, 99, Math.round(localT * 99));
               sky.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
               sky.fillRect(0, Math.floor((horizon / bands) * i), W, Math.ceil(horizon / bands) + 1);
             }
 
-            for (let i = 0; i < 34; i++) {
-              const sx = (i * 137) % W;
-              const sy = 10 + ((i * 53) % (horizon - 60));
-              sky.fillStyle(0xffffff, i % 4 === 0 ? 0.5 : 0.22);
-              sky.fillRect(sx, sy, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
+            // estrelas
+            const stars = scene.add.graphics().setDepth(1);
+            for (let i = 0; i < 64; i++) {
+              const sx = (i * 149 + 31) % W;
+              const sy = 6 + ((i * 71) % Math.max(30, horizon - 58));
+              const big = i % 11 === 0;
+              stars.fillStyle(0xffffff, big ? 0.85 : 0.18 + ((i * 13) % 40) / 100);
+              stars.fillRect(sx, sy, big ? 2 : 1, big ? 2 : 1);
             }
+            for (let i = 0; i < 5; i++) addSpark(70 + i * 190, 26 + ((i * 37) % 54), 0xffffff, 2);
 
-            sky.fillStyle(palette.glow, 0.18).fillCircle(W - 110, 62, 40);
-            sky.fillStyle(palette.glow, 0.9).fillCircle(W - 110, 62, 24);
-            sky.fillStyle(0xffffff, 0.5).fillRect(W - 134, 56, 18, 5);
+            // aurora em faixas suaves
+            const aurora = scene.add.graphics().setDepth(1).setBlendMode(Phaser.BlendModes.ADD);
+            palette.aurora.forEach((color, band) => {
+              for (let x = 0; x < W; x += 8) {
+                const wave = Math.sin((x + band * 120) / 95) * 12 + Math.sin((x + band * 40) / 43) * 4;
+                const y = 24 + band * 26 + wave;
+                aurora.fillStyle(color, 0.1 - band * 0.015);
+                aurora.fillRect(x, y, 10, 34 + band * 6);
+                aurora.fillStyle(color, 0.08 - band * 0.012);
+                aurora.fillRect(x + 2, y + 10, 6, 18);
+              }
+            });
+            scene.tweens.add({
+              targets: aurora,
+              alpha: { from: 0.55, to: 0.95 },
+              duration: 9000,
+              yoyo: true,
+              repeat: -1,
+              ease: "Sine.easeInOut",
+            });
 
-            const cloudLayer = scene.add.graphics();
-            const drawCloud = (x: number, y: number, scale = 1) => {
-              cloudLayer.fillStyle(0xffffff, 0.55);
-              cloudLayer.fillEllipse(x, y, 58 * scale, 16 * scale);
-              cloudLayer.fillEllipse(x + 14 * scale, y - 8 * scale, 42 * scale, 22 * scale);
-              cloudLayer.fillEllipse(x + 30 * scale, y - 3 * scale, 30 * scale, 16 * scale);
+            // lua
+            const moonX = W - 138;
+            const moonY = 66;
+            const moonGlow = scene.add.circle(moonX, moonY, 58, palette.glow, 0.14).setDepth(1).setBlendMode(Phaser.BlendModes.ADD);
+            scene.tweens.add({ targets: moonGlow, alpha: 0.3, scale: 1.15, duration: 4200, yoyo: true, repeat: -1 });
+            const moon = scene.add.graphics().setDepth(2);
+            moon.fillStyle(0xfff6d8, 1).fillCircle(moonX, moonY, 30);
+            moon.fillStyle(0xfff9e8, 1).fillCircle(moonX - 6, moonY - 5, 24);
+            moon.fillStyle(0xe8d9b0, 0.6).fillCircle(moonX + 9, moonY + 8, 5);
+            moon.fillStyle(0xe8d9b0, 0.45).fillCircle(moonX - 6, moonY + 10, 3);
+            moon.fillStyle(0xe8d9b0, 0.4).fillCircle(moonX + 2, moonY - 12, 4);
+
+            // nuvens
+            const cloudLayer = scene.add.graphics().setDepth(2);
+            const drawCloud = (x: number, y: number, scale = 1, alpha = 0.5) => {
+              cloudLayer.fillStyle(0xffffff, alpha);
+              cloudLayer.fillEllipse(x, y, 62 * scale, 16 * scale);
+              cloudLayer.fillEllipse(x + 16 * scale, y - 8 * scale, 44 * scale, 22 * scale);
+              cloudLayer.fillEllipse(x + 32 * scale, y - 2 * scale, 30 * scale, 15 * scale);
+              cloudLayer.fillStyle(0xffffff, alpha * 0.5);
+              cloudLayer.fillEllipse(x + 8 * scale, y - 10 * scale, 24 * scale, 8 * scale);
             };
-            drawCloud(90, 58);
-            drawCloud(320, 38, 0.8);
-            drawCloud(600, 74, 1.1);
-            scene.tweens.add({ targets: cloudLayer, x: 60, duration: 42000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            drawCloud(96, 62, 0.9, 0.28);
+            drawCloud(342, 44, 0.7, 0.2);
+            drawCloud(604, 82, 1, 0.26);
+            scene.tweens.add({ targets: cloudLayer, x: 58, duration: 48000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
 
-            /* ---------------- morros ---------------- */
-            const hills = scene.add.graphics();
+            /* ---------------------------------------------------------- */
+            /* montanhas e ilha                                            */
+            /* ---------------------------------------------------------- */
+            const hills = scene.add.graphics().setDepth(3);
             const drawHill = (cx: number, baseY: number, width: number, height: number, color: number) => {
-              const steps = 7;
+              const steps = 18;
               for (let i = 0; i < steps; i++) {
-                const stepW = width * (1 - i / steps) * 0.9 + 12;
+                const t = i / steps;
+                const stepW = width * (1 - t) + 8;
                 hills.fillStyle(color, 1);
-                hills.fillRect(cx - stepW / 2, baseY - ((i + 1) / steps) * height, stepW, height / steps + 1);
+                hills.fillRect(cx - stepW / 2, baseY - (t + 0.06) * height, stepW, height / steps + 2);
               }
             };
-            drawHill(180, horizon + 4, 360, 92, 0x1a5668);
-            drawHill(520, horizon + 4, 300, 70, 0x1f7188);
-            drawHill(820, horizon + 4, 340, 86, 0x1a5668);
+            drawHill(120, horizon + 4, 420, 104, palette.mountainFar);
+            drawHill(470, horizon + 4, 380, 78, palette.mountainNear);
+            drawHill(820, horizon + 4, 430, 112, palette.mountainFar);
+            // neve/brilho no topo
+            hills.fillStyle(palette.waterLight, 0.18);
+            hills.fillRect(96, horizon - 92, 46, 3);
+            hills.fillRect(800, horizon - 100, 40, 3);
+            hills.fillRect(452, horizon - 68, 34, 2);
 
-            /* ---------------- terra + água ---------------- */
-            const land = scene.add.graphics();
-            land.fillStyle(palette.land, 1).fillRect(0, horizon - 8, W, 22);
-            land.fillStyle(palette.sand, 1).fillRect(0, horizon + 10, W, 8);
-            land.fillStyle(0x0d1b24, 0.18).fillRect(0, horizon + 18, W, 6);
+            // pinheiros distantes
+            const drawPine = (x: number, baseY: number, h: number, color: number) => {
+              hills.fillStyle(color, 1);
+              for (let i = 0; i < 4; i++) {
+                const w = (h - i * (h / 5)) * 0.55;
+                hills.fillRect(x - w / 2, baseY - (i + 1) * (h / 5), w, h / 5 + 1);
+              }
+              hills.fillRect(x - 1, baseY - 2, 2, 4);
+            };
+            drawPine(62, horizon + 2, 30, 0x141127);
+            drawPine(88, horizon + 2, 22, 0x141127);
+            drawPine(910, horizon + 2, 26, 0x141127);
 
-            const water = scene.add.tileSprite(0, horizon + 22, W, H - horizon - 22, "fishy-water").setOrigin(0, 0);
-            water.setAlpha(0.98);
+            // ilhota com lanterna
+            const island = scene.add.graphics().setDepth(3);
+            island.fillStyle(0x161327, 1).fillEllipse(760, horizon + 14, 96, 20);
+            island.fillStyle(palette.land, 0.8).fillEllipse(760, horizon + 12, 82, 14);
+            island.fillStyle(0xa97f5c, 1).fillRect(756, horizon - 12, 4, 26);
+            island.fillStyle(palette.glow, 0.95).fillRect(753, horizon - 20, 10, 8);
+            island.fillStyle(0xfff6d8, 0.5).fillCircle(758, horizon - 16, 16);
 
-            const waterShine = scene.add.graphics();
-            waterShine.fillStyle(0xffffff, 0.1).fillRect(0, horizon + 22, W, 6);
-
-            /* ---------------- peixinhos de fundo ---------------- */
-            for (let i = 0; i < 5; i++) {
-              const fx = 80 + i * 170;
-              const fy = horizon + 60 + ((i * 47) % 90);
-              const fish = scene.add.image(fx, fy, "fishy-fish").setAlpha(0.28).setScale(1.2);
-              scene.tweens.add({
-                targets: fish,
-                x: fx + 90,
-                duration: 5200 + i * 900,
-                yoyo: true,
-                repeat: -1,
-                ease: "Sine.easeInOut",
-              });
+            // névoa do horizonte
+            const mist = scene.add.graphics().setDepth(4);
+            for (let i = 0; i < 4; i++) {
+              mist.fillStyle(0xffffff, 0.035);
+              mist.fillRect(0, horizon - 10 + i * 5, W, 3);
             }
 
-            /* ---------------- casa ---------------- */
-            const house = scene.add.graphics();
+            /* ---------------------------------------------------------- */
+            /* água                                                        */
+            /* ---------------------------------------------------------- */
+            const water = scene.add
+              .tileSprite(0, horizon + 2, W, H - horizon - 2, "fy-water")
+              .setOrigin(0, 0)
+              .setDepth(5);
+            water.setAlpha(0.97);
+
+            const waterFX = scene.add.graphics().setDepth(6);
+            // reflexo da lua
+            for (let i = 0; i < 16; i++) {
+              const y = horizon + 14 + i * 9;
+              const w = 26 + Math.sin(i * 1.3) * 12 + i * 1.5;
+              waterFX.fillStyle(palette.glow, 0.1 - i * 0.004);
+              waterFX.fillRect(moonX - w / 2 + Math.sin(i) * 6, y, w, 2);
+            }
+            // reflexo da lanterna
+            for (let i = 0; i < 8; i++) {
+              waterFX.fillStyle(0xffd166, 0.08 - i * 0.007);
+              waterFX.fillRect(754 + Math.sin(i * 1.6) * 4, horizon + 22 + i * 9, 12, 2);
+            }
+            // brilhos soltos
+            for (let i = 0; i < 26; i++) {
+              waterFX.fillStyle(0xffffff, 0.1 + (i % 4) * 0.03);
+              waterFX.fillRect((i * 137) % W, horizon + 18 + ((i * 47) % (H - horizon - 40)), 8 + (i % 3) * 6, 1);
+            }
+
+            // vitórias-régias
+            const lilies = scene.add.graphics().setDepth(7);
+            const lilySpots = [
+              [150, 286],
+              [214, 318],
+              [92, 348],
+              [282, 372],
+              [700, 306],
+              [792, 344],
+              [870, 288],
+              [630, 386],
+            ];
+            lilySpots.forEach(([x, y], i) => {
+              lilies.fillStyle(0x2f6b52, 1).fillEllipse(x, y, 26 - i * 0.8, 10 - i * 0.2);
+              lilies.fillStyle(0x3f8a66, 1).fillEllipse(x - 2, y - 1, 20 - i * 0.6, 7);
+              lilies.fillStyle(palette.waterDeep, 1).fillRect(x + 8, y - 1, 5, 4);
+              if (i % 3 === 0) {
+                lilies.fillStyle(0xffb7d5, 1).fillRect(x - 3, y - 5, 4, 3);
+                lilies.fillStyle(0xffe6a3, 1).fillRect(x - 2, y - 4, 2, 1);
+              }
+            });
+
+            // patinho
+            const duck = scene.add.graphics().setDepth(8);
+            duck.fillStyle(0xffd166, 1).fillEllipse(0, 0, 22, 12);
+            duck.fillStyle(0xffe6a3, 1).fillEllipse(-2, -5, 11, 9);
+            duck.fillStyle(0xff9a6b, 1).fillRect(3, -5, 6, 2);
+            duck.fillStyle(0x2b1d3a, 1).fillRect(1, -7, 2, 2);
+            duck.setPosition(430, 300);
+            scene.tweens.add({
+              targets: duck,
+              x: 520,
+              duration: 16000,
+              yoyo: true,
+              repeat: -1,
+              ease: "Sine.easeInOut",
+            });
+            scene.tweens.add({ targets: duck, y: 296, duration: 2200, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+
+            /* ---------------------------------------------------------- */
+            /* margem, casa e deck                                         */
+            /* ---------------------------------------------------------- */
+            const shore = scene.add.graphics().setDepth(9);
+            shore.fillStyle(palette.land, 1).fillRect(0, horizon + 2, W, 16);
+            shore.fillStyle(palette.sand, 0.9).fillRect(0, horizon + 14, W, 6);
+            shore.fillStyle(0x05040a, 0.4).fillRect(0, horizon + 20, W, 4);
+
+            // casa
+            const house = scene.add.graphics().setDepth(10);
             const drawHouse = (x: number, baseY: number, lvl: number) => {
-              const wood = 0x8a5a3b;
-              const woodDark = 0x6b4429;
-              const roof = 0x6b4429;
-              house.fillStyle(0x0d1b24, 0.25).fillRect(x - 6, baseY, 128, 8);
-
-              if (lvl >= 4) {
-                house.fillStyle(wood).fillRect(x + 78, baseY - 118, 34, 118);
-                house.fillStyle(woodDark).fillRect(x + 74, baseY - 128, 42, 14);
-                house.fillStyle(0xef7d5b).fillRect(x + 92, baseY - 158, 4, 30);
-                house.fillStyle(0xf7cf62).fillRect(x + 96, baseY - 158, 18, 12);
-                house.fillStyle(palette.glow, 0.85).fillRect(x + 84, baseY - 100, 14, 14);
+              const wall = 0x6b4a35;
+              const wallDark = 0x4a3022;
+              const roof = 0x7e3b52;
+              const roofDark = 0x5a2740;
+              house.fillStyle(0x05040a, 0.35).fillRect(x - 10, baseY, 150, 8);
+              // corpo
+              house.fillStyle(wall, 1).fillRect(x, baseY - 74, 96, 74);
+              house.fillStyle(wallDark, 0.55).fillRect(x + 70, baseY - 74, 26, 74);
+              for (let p = 1; p < 5; p++) {
+                house.fillStyle(wallDark, 0.35).fillRect(x, baseY - 74 + p * 15, 96, 2);
               }
-
-              house.fillStyle(wood).fillRect(x, baseY - 66, 84, 66);
-              house.fillStyle(woodDark).fillRect(x, baseY - 66, 84, 4);
-              for (let plank = 1; plank < 5; plank++) {
-                house.fillStyle(woodDark, 0.5).fillRect(x, baseY - 66 + plank * 13, 84, 2);
-              }
-              house.fillStyle(roof).fillRect(x - 12, baseY - 70, 108, 8);
-              house.fillStyle(roof).fillRect(x - 4, baseY - 82, 92, 14);
-              house.fillStyle(0xa8724c).fillRect(x + 4, baseY - 96, 76, 16);
-              house.fillStyle(roof).fillRect(x + 16, baseY - 104, 52, 10);
-              house.fillStyle(woodDark).fillRect(x + 16, baseY - 38, 20, 38);
-              house.fillStyle(0xf7cf62).fillRect(x + 31, baseY - 22, 3, 3);
-              house.fillStyle(palette.glow, 0.9).fillRect(x + 52, baseY - 46, 20, 16);
-              house.fillStyle(0x0d1b24, 0.6).fillRect(x + 61, baseY - 46, 2, 16);
-              house.fillStyle(0x0d1b24, 0.6).fillRect(x + 52, baseY - 39, 20, 2);
-
+              // telhado
+              house.fillStyle(roof, 1).fillRect(x - 14, baseY - 82, 124, 10);
+              house.fillStyle(roof, 1).fillRect(x - 6, baseY - 94, 108, 14);
+              house.fillStyle(roofDark, 1).fillRect(x + 6, baseY - 104, 84, 12);
+              house.fillStyle(roofDark, 1).fillRect(x + 30, baseY - 112, 38, 10);
+              house.fillStyle(0xffffff, 0.14).fillRect(x - 14, baseY - 82, 124, 2);
+              // porta
+              house.fillStyle(wallDark, 1).fillRect(x + 14, baseY - 42, 22, 42);
+              house.fillStyle(0xffd166, 1).fillRect(x + 30, baseY - 24, 3, 3);
+              // janelas
+              house.fillStyle(palette.glow, 0.95).fillRect(x + 52, baseY - 56, 24, 20);
+              house.fillStyle(0xfff6d8, 0.5).fillRect(x + 53, baseY - 55, 10, 8);
+              house.fillStyle(wallDark, 1).fillRect(x + 63, baseY - 56, 2, 20);
+              house.fillStyle(wallDark, 1).fillRect(x + 52, baseY - 47, 24, 2);
+              // varanda
+              house.fillStyle(0x8a5a3b, 1).fillRect(x + 6, baseY - 6, 84, 5);
+              house.fillStyle(0x5a3a26, 1).fillRect(x + 10, baseY - 1, 4, 8);
+              house.fillStyle(0x5a3a26, 1).fillRect(x + 82, baseY - 1, 4, 8);
+              // chaminé
+              house.fillStyle(wallDark, 1).fillRect(x + 74, baseY - 126, 18, 26);
+              house.fillStyle(roofDark, 1).fillRect(x + 71, baseY - 130, 24, 6);
+              // luzinhas
               if (lvl >= 2) {
-                house.fillStyle(0xfdf6e3, 0.5).fillRect(x + 60, baseY - 78, 22, 3);
-                house.fillStyle(woodDark).fillRect(x - 18, baseY - 18, 12, 18);
+                for (let i = 0; i < 7; i++) {
+                  house.fillStyle(i % 2 === 0 ? 0xffd166 : 0xff8fbd, 0.9);
+                  house.fillRect(x - 6 + i * 17, baseY - 86, 3, 3);
+                }
               }
               if (lvl >= 3) {
-                house.fillStyle(palette.glow, 0.85).fillRect(x + 88, baseY - 50, 10, 12);
-                house.fillStyle(0x0d1b24, 0.5).fillRect(x + 88, baseY - 50, 10, 3);
-                house.fillStyle(0x8a5a3b).fillRect(x - 26, baseY - 30, 24, 4);
+                // segunda janela + floreiras
+                house.fillStyle(palette.glow, 0.9).fillRect(x + 16, baseY - 70, 16, 12);
+                house.fillStyle(0x7cbf6a, 1).fillRect(x + 52, baseY - 32, 24, 4);
+                house.fillStyle(0xff8fbd, 1).fillRect(x + 56, baseY - 35, 3, 3);
+                house.fillStyle(0xffd166, 1).fillRect(x + 64, baseY - 34, 3, 3);
               }
-              if (lvl >= 5) {
-                house.fillStyle(0xf7cf62, 0.9).fillRect(x - 12, baseY - 70, 108, 3);
-                house.fillStyle(0xffe08a, 0.35).fillCircle(x + 42, baseY - 40, 46);
-                house.fillStyle(0x8a6bd9).fillRect(x + 26, baseY - 112, 32, 8);
-                house.fillStyle(0xc7b6f5).fillRect(x + 36, baseY - 120, 12, 8);
+              if (lvl >= 4) {
+                house.fillStyle(wall, 1).fillRect(x + 96, baseY - 56, 34, 56);
+                house.fillStyle(roof, 1).fillRect(x + 92, baseY - 64, 42, 10);
+                house.fillStyle(palette.glow, 0.9).fillRect(x + 104, baseY - 44, 16, 14);
               }
-              if (levelLago >= 4) {
-                house.fillStyle(0xffffff, 0.14).fillRect(0, horizon + 22, W, 4);
+              if (lvl >= 5 || levelLago >= 4) {
+                house.fillStyle(0xffd166, 0.2).fillCircle(x + 48, baseY - 46, 54);
+                house.fillStyle(0xc4b5fd, 1).fillRect(x + 40, baseY - 122, 4, 16);
+                house.fillStyle(0xf0abfc, 1).fillRect(x + 40, baseY - 122, 12, 8);
               }
             };
-            drawHouse(120, horizon + 10, levelCasa);
+            drawHouse(74, horizon + 14, levelCasa);
 
-            /* ---------------- deck ---------------- */
-            const deck = scene.add.graphics();
-            const deckX = 240;
-            const deckY = horizon + 14;
+            // cerca
+            const fence = scene.add.graphics().setDepth(10);
             for (let i = 0; i < 7; i++) {
-              deck.fillStyle(i % 2 === 0 ? 0xa8724c : 0x8a5a3b, 1);
-              deck.fillRect(deckX + i * 20, deckY, 20, 16);
-              deck.fillStyle(0x6b4429, 1).fillRect(deckX + i * 20, deckY + 14, 20, 3);
+              fence.fillStyle(0x6b4a35, 1).fillRect(214 + i * 18, horizon - 6, 4, 22);
+              fence.fillStyle(0x8a5a3b, 1).fillRect(214 + i * 18, horizon - 4, 4, 2);
             }
-            deck.fillStyle(0x4d2f1c, 1).fillRect(deckX + 6, deckY + 17, 6, 26);
-            deck.fillStyle(0x4d2f1c, 1).fillRect(deckX + 120, deckY + 17, 6, 26);
-            deck.fillStyle(0xffffff, 0.12).fillRect(deckX, deckY, 140, 3);
+            fence.fillStyle(0x8a5a3b, 1).fillRect(212, horizon - 1, 128, 3);
 
-            /* ---------------- personagens (arte vetorial) ---------------- */
-            const playerX = deckX + 66;
-            const playerY = deckY + 6;
+            // deck
+            const deck = scene.add.graphics().setDepth(11);
+            const deckX = 300;
+            const deckW = 560;
+            deck.fillStyle(0x05040a, 0.35).fillRect(deckX + 8, dockY + 12, deckW, 10);
+            for (let i = 0; i < 28; i++) {
+              deck.fillStyle(i % 2 === 0 ? 0xa97f5c : 0x8f6849, 1);
+              deck.fillRect(deckX + i * 20, dockY, 20, 16);
+              deck.fillStyle(0x6b4a35, 1).fillRect(deckX + i * 20, dockY + 14, 20, 3);
+            }
+            deck.fillStyle(0xffffff, 0.16).fillRect(deckX, dockY, deckW, 2);
+            for (let i = 0; i < 5; i++) {
+              deck.fillStyle(0x5a3a26, 1).fillRect(deckX + 30 + i * 132, dockY + 16, 7, 30);
+              deck.fillStyle(0x3f2a1c, 1).fillRect(deckX + 30 + i * 132, dockY + 42, 7, 4);
+            }
+            // corda
+            deck.lineStyle(2, 0xd8b394, 0.6);
+            deck.beginPath();
+            deck.moveTo(deckX + 40, dockY + 17);
+            deck.lineTo(deckX + 160, dockY + 24);
+            deck.lineTo(deckX + 280, dockY + 17);
+            deck.strokePath();
+
+            // lanternas do deck
+            const addLantern = (x: number, y: number) => {
+              const lantern = scene.add.graphics().setDepth(14);
+              lantern.fillStyle(0x3f2a1c, 1).fillRect(x - 1, y - 18, 2, 18);
+              lantern.fillStyle(0x5a3a26, 1).fillRect(x - 6, y - 18, 12, 3);
+              lantern.fillStyle(0xffd166, 1).fillRect(x - 5, y - 14, 10, 11);
+              lantern.fillStyle(0xfff6d8, 1).fillRect(x - 3, y - 12, 5, 6);
+              lantern.fillStyle(0x3f2a1c, 1).fillRect(x - 6, y - 3, 12, 2);
+              const glow = scene.add.circle(x, y - 9, 20, 0xffd166, 0.12).setDepth(13).setBlendMode(Phaser.BlendModes.ADD);
+              scene.tweens.add({ targets: glow, alpha: 0.26, scale: 1.18, duration: 2100 + x, yoyo: true, repeat: -1 });
+            };
+            addLantern(deckX + 46, dockY);
+            addLantern(deckX + 500, dockY);
+
+            // balde e caixa no deck
+            const props = scene.add.graphics().setDepth(13);
+            props.fillStyle(0x6b4a35, 1).fillRect(deckX + 434, dockY - 14, 18, 14);
+            props.fillStyle(0x8f6849, 1).fillRect(deckX + 434, dockY - 14, 18, 3);
+            props.fillStyle(0xc9a27e, 1).fillRect(deckX + 438, dockY - 18, 2, 4);
+            props.fillRect(deckX + 446, dockY - 18, 2, 4);
+            props.fillStyle(0x8f6849, 1).fillRect(deckX + 386, dockY - 12, 26, 12);
+            props.fillStyle(0xa97f5c, 1).fillRect(deckX + 386, dockY - 12, 26, 2);
+            props.fillStyle(0xff8fbd, 1).fillRect(deckX + 396, dockY - 16, 6, 4);
+
+            // barquinho
+            if (levelCasa >= 4) {
+              const boat = scene.add.graphics().setDepth(8);
+              boat.fillStyle(0x8f6849, 1).fillEllipse(0, 0, 54, 14);
+              boat.fillStyle(0xa97f5c, 1).fillRect(-20, -6, 40, 7);
+              boat.fillStyle(0x5a3a26, 1).fillRect(-2, -24, 3, 18);
+              boat.fillStyle(0xffd166, 1).fillRect(2, -24, 14, 10);
+              boat.setPosition(180, 392);
+              scene.tweens.add({ targets: boat, x: 260, duration: 11000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+              scene.tweens.add({ targets: boat, y: 388, duration: 2600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            }
+
+            /* ---------------------------------------------------------- */
+            /* fumaça e vaga-lumes                                         */
+            /* ---------------------------------------------------------- */
+            scene.add
+              .particles(148, horizon - 118, "fy-spark", {
+                speedY: { min: -18, max: -8 },
+                speedX: { min: -6, max: 6 },
+                lifespan: 2600,
+                frequency: 460,
+                quantity: 1,
+                scale: { start: 1.4, end: 0 },
+                alpha: { start: 0.22, end: 0 },
+                tint: 0xd8cfe8,
+              })
+              .setDepth(10);
+
+            scene.add
+              .particles(0, 0, "fy-firefly", {
+                x: { min: 60, max: W - 40 },
+                y: { min: horizon + 20, max: H - 50 },
+                lifespan: 5200,
+                frequency: 520,
+                quantity: 1,
+                speedX: { min: -12, max: 12 },
+                speedY: { min: -14, max: 6 },
+                scale: { start: 0.9, end: 0 },
+                alpha: { start: 0.9, end: 0 },
+                tint: [0xfff3b0, 0xc4b5fd, 0xa5f3fc],
+              })
+              .setDepth(22);
+
+            /* ---------------------------------------------------------- */
+            /* personagens                                                 */
+            /* ---------------------------------------------------------- */
+            const playerX = deckX + 328;
+            const playerFoot = dockY + 2;
+            const playerHeight = 176;
 
             type SpriteSpec = {
               characterId: string;
               skinId: string;
+              skinNome: string;
               nick: string;
               level: number;
               x: number;
-              y: number;
+              foot: number;
               height: number;
-              fishing: boolean;
               player: boolean;
-              alpha?: number;
+              bobX: number;
+              bobY: number;
+              xp?: number;
             };
 
             const specs: SpriteSpec[] = [];
 
-            const ghostList = ghostsRef.current.slice(0, 49);
+            const ghostList = ghostsRef.current.slice(0, 9);
+            const ghostSlots = [
+              [64, 0],
+              [150, 1],
+              [236, 2],
+              [76, 3],
+              [326, 4],
+              [418, 5],
+              [816, 6],
+              [896, 7],
+              [700, 8],
+            ];
             ghostList.forEach((ghost, index) => {
-              const cols = 7;
-              const row = Math.floor(index / cols);
-              const col = index % cols;
+              const slot = ghostSlots[index] ?? [60 + index * 80, index % 2];
+              const deep = slot[1] % 2 === 0;
+              const h = deep ? 118 : 104;
               specs.push({
                 characterId: ghost.characterId,
                 skinId: ghost.skinId,
+                skinNome: getSkin(ghost.skinId).nome,
                 nick: ghost.nick,
                 level: ghost.level ?? 1,
-                x: 96 + col * 118 + (row % 2) * 28,
-                y: horizon + 74 + row * 26,
-                height: 132 - row * 5,
-                fishing: ghost.pescando !== false,
+                x: slot[0],
+                foot: H - (deep ? 26 : 2),
+                height: h,
                 player: false,
-                alpha: 0.97,
+                bobX: slot[0] + 44 + (index % 3) * 10,
+                bobY: horizon + 96 + (index % 4) * 18,
               });
             });
 
             specs.push({
               characterId,
               skinId,
+              skinNome: getSkin(skinId).nome,
               nick: nickname ?? "você",
               level,
               x: playerX,
-              y: playerY,
-              height: 182,
-              fishing: active,
+              foot: playerFoot,
+              height: playerHeight,
               player: true,
+              bobX: playerX + 166,
+              bobY: horizon + 142,
             });
 
             const loaders = new Map<string, (() => void)[]>();
@@ -343,12 +653,15 @@ export default function PhaserGame({
               const image = new Image();
               image.onload = () => {
                 const canvas = document.createElement("canvas");
-                canvas.width = 480;
-                canvas.height = 680;
+                canvas.width = 640;
+                canvas.height = 800;
                 const ctx = canvas.getContext("2d");
                 if (ctx) {
+                  ctx.imageSmoothingEnabled = false;
                   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
                   scene.textures.addCanvas(key, canvas);
+                  const texture = scene.textures.get(key);
+                  if (texture?.setFilter) texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
                 }
                 (loaders.get(key) ?? []).forEach((fn) => fn());
                 loaders.delete(key);
@@ -361,188 +674,213 @@ export default function PhaserGame({
               image.src = characterArtDataUri(artCharacter, artSkin, { scale: 2 });
             };
 
-            const buildPlate = (spec: SpriteSpec, skin: ReturnType<typeof getSkin>) => {
-              const color = spec.player ? 0xf7cf62 : tint(skin.corAura);
-              const plate = scene.add.container(spec.x, spec.y - spec.height - 12);
+            const buildPlate = (spec: SpriteSpec, aura: number, depth: number) => {
+              const plate = scene.add.container(spec.x, spec.foot - spec.height - 10).setDepth(depth);
               const name = scene.add
                 .text(0, 0, spec.nick, {
                   fontFamily: PLATE_FONT,
-                  fontSize: "13px",
-                  fontStyle: "700",
-                  color: "#fdf6e3",
+                  fontSize: spec.player ? "13px" : "11px",
+                  fontStyle: "800",
+                  color: "#f7f4ff",
                 })
                 .setOrigin(0, 0.5);
-              name.setShadow(0, 1, "#061117", 3, true, true);
+              name.setShadow(0, 1, "#05040a", 3, true, true);
 
               const levelLabel = scene.add
-                .text(0, 0, `Lv ${spec.level}`, {
+                .text(0, 0, `${spec.level}`, {
                   fontFamily: PLATE_FONT,
-                  fontSize: "10px",
+                  fontSize: "9px",
                   fontStyle: "800",
-                  color: "#0d1b24",
+                  color: "#1b0a27",
                 })
                 .setOrigin(0.5, 0.5);
 
-              const chipW = Math.max(30, levelLabel.width + 10);
-              const width = Math.max(84, chipW + name.width + 20);
+              const chipW = Math.max(18, levelLabel.width + 7);
+              const width = Math.max(60, chipW + name.width + 16);
               const bg = scene.add.graphics();
-              bg.fillStyle(0x061117, 0.82).fillRoundedRect(-width / 2, -13, width, 26, 9);
-              bg.lineStyle(2, color, 0.95).strokeRoundedRect(-width / 2, -13, width, 26, 9);
-              bg.fillStyle(spec.player ? 0xf7cf62 : color, 1).fillRoundedRect(-width / 2 + 3, -10, chipW, 20, 6);
-              bg.fillStyle(0xffffff, 0.12).fillRoundedRect(-width / 2 + 3, -10, chipW, 8, 5);
+              bg.fillStyle(0x05040a, spec.player ? 0.9 : 0.76).fillRoundedRect(-width / 2, -10, width, 20, 7);
+              bg.lineStyle(1.5, spec.player ? 0xffd166 : aura, spec.player ? 1 : 0.75);
+              bg.strokeRoundedRect(-width / 2, -10, width, 20, 7);
+              bg.fillStyle(spec.player ? 0xffd166 : aura, 1).fillRoundedRect(-width / 2 + 2, -8, chipW, 16, 4);
+              bg.fillStyle(0xffffff, 0.18).fillRoundedRect(-width / 2 + 2, -8, chipW, 6, 3);
 
-              levelLabel.setPosition(-width / 2 + 3 + chipW / 2, 0);
-              name.setPosition(-width / 2 + chipW + 11, 0);
-
-              // brilho suave da skin atrás do texto
-              bg.fillStyle(color, 0.16).fillRoundedRect(-width / 2 + 1, -12, 6, 22, 4);
-
+              levelLabel.setPosition(-width / 2 + 2 + chipW / 2, 0);
+              name.setPosition(-width / 2 + chipW + 8, 0);
               plate.add([bg, levelLabel, name]);
-              plate.setDepth(30);
+
+              if (spec.player) {
+                const star = scene.add
+                  .text(0, -14, "✦", { fontFamily: PLATE_FONT, fontSize: "9px", color: "#ffd166" })
+                  .setOrigin(0.5);
+                plate.add(star);
+              }
+
+              plate.setAlpha(0);
+              scene.tweens.add({ targets: plate, alpha: 1, duration: 420, delay: 120 });
               return plate;
             };
 
-            specs.forEach((spec) => {
+            specs.forEach((spec, specIndex) => {
               const skin = getSkin(spec.skinId);
-              const key = `hero-${spec.characterId}-${spec.skinId}`;
+              const key = `fy-hero-${spec.characterId}-${spec.skinId}`;
+              const aura = tint(skin.corAura);
 
               ensureTexture(key, spec.characterId, spec.skinId, () => {
                 if (destroyed || !scene.textures.exists(key)) return;
 
-                // aura + sombra
-                const aura = scene.add.graphics({ x: spec.x, y: spec.y });
-                aura.fillStyle(tint(skin.corAura), spec.player ? 0.2 : 0.13);
-                aura.fillEllipse(0, -spec.height * 0.42, spec.height * 0.62, spec.height * 0.95);
-                aura.setDepth(9);
+                const shadow = scene.add.graphics().setDepth(spec.player ? 18 : 14);
+                shadow.fillStyle(0x05040a, spec.player ? 0.4 : 0.28);
+                shadow.fillEllipse(spec.x, spec.foot + 1, spec.height * 0.34, spec.height * 0.08);
+
                 if (spec.player) {
+                  const glow = scene.add
+                    .ellipse(spec.x, spec.foot - spec.height * 0.45, spec.height * 0.62, spec.height * 0.95, aura, 0.1)
+                    .setDepth(12)
+                    .setBlendMode(Phaser.BlendModes.ADD);
                   scene.tweens.add({
-                    targets: aura,
-                    alpha: 0.55,
+                    targets: glow,
+                    alpha: 0.22,
                     scaleX: 1.08,
-                    scaleY: 1.04,
-                    duration: 2200,
+                    scaleY: 1.03,
+                    duration: 2400,
                     yoyo: true,
                     repeat: -1,
                     ease: "Sine.easeInOut",
                   });
                 }
 
-                const ground = scene.add.graphics({ x: spec.x, y: spec.y });
-                ground.fillStyle(0x061117, spec.player ? 0.35 : 0.22);
-                ground.fillEllipse(0, 0, spec.height * 0.42, spec.height * 0.11);
-                ground.setDepth(10);
-
-                const sprite = scene.add.image(spec.x, spec.y, key).setOrigin(0.5, 1);
-                sprite.setDisplaySize(spec.height * (240 / 340), spec.height);
-                sprite.setAlpha(spec.alpha ?? 1);
-                sprite.setDepth(spec.player ? 19 : 12);
+                const sprite = scene.add.image(spec.x, spec.foot, key).setOrigin(0.5, 1);
+                sprite.setDisplaySize(spec.height * 0.8, spec.height);
+                sprite.setDepth(spec.player ? 20 : 15 + specIndex * 0.01);
 
                 scene.tweens.add({
                   targets: sprite,
-                  y: spec.y - 3,
-                  duration: 1300 + (spec.player ? 0 : specs.indexOf(spec) * 70),
+                  y: spec.foot - (spec.player ? 3 : 2),
+                  duration: 1600 + specIndex * 90,
                   yoyo: true,
                   repeat: -1,
                   ease: "Sine.easeInOut",
                 });
 
-                const plate = buildPlate(spec, skin);
+                const plate = buildPlate(spec, aura, spec.player ? 32 : 28);
                 scene.tweens.add({
                   targets: plate,
-                  y: plate.y - 3,
-                  duration: 1300 + (spec.player ? 0 : specs.indexOf(spec) * 70),
+                  y: plate.y - 2,
+                  duration: 1600 + specIndex * 90,
                   yoyo: true,
                   repeat: -1,
                   ease: "Sine.easeInOut",
                 });
 
-                if (!spec.player && spec.fishing) {
-                  const rod = scene.add.graphics({ x: spec.x, y: spec.y }).setDepth(13);
-                  const handX = 18;
-                  const handY = -spec.height * 0.4;
-                  const tipX = 44;
-                  const tipY = -spec.height * 0.82;
-                  rod.lineStyle(2, 0x4d2f1c, 1).lineBetween(handX, handY, tipX, tipY);
-                  rod.lineStyle(1, 0xfdf6e3, 0.5).lineBetween(tipX, tipY, tipX + 26, 16);
-                  rod.fillStyle(0xef7d5b, 1).fillCircle(tipX + 26, 16, 3);
+                if (spec.player) {
+                  // vara + linha desenhadas no loop
+                } else {
+                  const handX = spec.x + spec.height * 0.2;
+                  const handY = spec.foot - spec.height * 0.42;
+                  const rod = scene.add.graphics().setDepth(16);
+                  rod.lineStyle(2, 0x8f6849, 1).lineBetween(handX, handY, handX + 26, handY - 26);
+                  rod.lineStyle(1, 0xf4f1ff, 0.35).lineBetween(handX + 26, handY - 26, spec.bobX, spec.bobY);
+                  rod.fillStyle(0xff8fbd, 1).fillCircle(spec.bobX, spec.bobY, 2.5);
+                  rod.lineStyle(1, aura, 0.35).strokeEllipse(spec.bobX, spec.bobY + 4, 18, 5);
                 }
 
                 if (skin.particulas !== "none") {
                   const config: any = {
-                    speedY: { min: -26, max: -8 },
-                    speedX: { min: -10, max: 10 },
-                    lifespan: 2400,
-                    frequency: skin.particulas === "sparkle" || skin.particulas === "stars" ? 190 : 340,
+                    speedY: { min: -24, max: -8 },
+                    speedX: { min: -8, max: 8 },
+                    lifespan: 2600,
+                    frequency: spec.player ? 320 : 620,
                     quantity: 1,
                     scale: { start: 0.9, end: 0 },
-                    alpha: { start: 0.9, end: 0 },
+                    alpha: { start: 0.8, end: 0 },
                     tint: tint(skin.corParticula),
-                    blendMode: skin.particulas === "stars" || skin.particulas === "sparkle" ? "ADD" : "NORMAL",
+                    blendMode: "ADD",
                     emitZone: {
                       type: "random",
                       source: new Phaser.Geom.Rectangle(
                         -spec.height * 0.16,
-                        -spec.height * 0.95,
+                        -spec.height * 0.92,
                         spec.height * 0.32,
-                        spec.height * 0.9,
+                        spec.height * 0.85,
                       ),
                       quantity: 1,
                     },
                   };
-                  if (skin.particulas === "leaves") {
-                    config.speedY = { min: 6, max: 22 };
-                    config.gravityY = 6;
+                  if (skin.particulas === "leaves" || skin.particulas === "snow") {
+                    config.speedY = { min: 8, max: 22 };
+                    config.gravityY = 8;
+                    config.blendMode = "NORMAL";
                   }
-                  if (skin.particulas === "fire") {
-                    config.gravityY = -14;
-                    config.scale = { start: 1.2, end: 0 };
-                  }
-                  scene.add.particles(spec.x, spec.y, "fishy-spark", config).setDepth(18);
+                  if (skin.particulas === "fire") config.gravityY = -10;
+                  if (skin.particulas === "bubbles" || skin.particulas === "confetti") config.blendMode = "NORMAL";
+                  scene.add.particles(spec.x, spec.foot, "fy-spark", config).setDepth(19);
                 }
               });
             });
 
-            /* ---------------- linha + boia do jogador ---------------- */
-            const rodGfx = scene.add.graphics().setDepth(21);
-
-            const splash = scene.add.particles(0, 0, "fishy-spark", {
-              speed: { min: 30, max: 90 },
-              angle: { min: 220, max: 320 },
-              gravityY: 190,
-              lifespan: 620,
-              scale: { start: 1, end: 0 },
-              tint: [0xd7f4f9, 0xa5e6f0, 0xffffff],
+            /* ---------------------------------------------------------- */
+            /* vara do jogador                                             */
+            /* ---------------------------------------------------------- */
+            const rodGfx = scene.add.graphics().setDepth(23);
+            const splash = scene.add.particles(0, 0, "fy-spark", {
+              speed: { min: 30, max: 95 },
+              angle: { min: 210, max: 330 },
+              gravityY: 200,
+              lifespan: 700,
+              scale: { start: 1.1, end: 0 },
+              tint: [0xd7f4f9, 0xa5f6f0, 0xffffff],
               emitting: false,
               quantity: 1,
+            }).setDepth(24);
+
+            /* ---------------------------------------------------------- */
+            /* peixinhos pulando e balões                                  */
+            /* ---------------------------------------------------------- */
+            scene.time.addEvent({
+              delay: 5200,
+              loop: true,
+              callback: () => {
+                if (destroyed) return;
+                const fx = 120 + Math.random() * (W - 240);
+                const fy = horizon + 70 + Math.random() * 110;
+                const fish = scene.add.image(fx, fy, "fy-fish").setAlpha(0.8).setDepth(22).setScale(1.3);
+                scene.tweens.add({
+                  targets: fish,
+                  y: fy - 42,
+                  angle: 24,
+                  duration: 620,
+                  ease: "Sine.easeOut",
+                  yoyo: true,
+                  onComplete: () => {
+                    splash.explode(6, fx, fy);
+                    fish.destroy();
+                  },
+                });
+              },
             });
 
-            if (levelCasa >= 5) {
-              const glow = scene.add.circle(playerX, playerY - 70, 56, palette.glow, 0.12).setDepth(11);
-              scene.tweens.add({ targets: glow, alpha: 0.28, scale: 1.14, duration: 1800, yoyo: true, repeat: -1 });
-            }
-
-            /* ---------------- balões de captura ---------------- */
             if (ghostList.length > 0) {
-              const ghostPlates = ghostList.map((ghost, index) => ({
+              const plates = ghostList.map((ghost, index) => ({
                 nick: ghost.nick,
-                x: 96 + (index % 7) * 118 + (Math.floor(index / 7) % 2) * 28,
-                y: horizon + 74 + Math.floor(index / 7) * 26 - 132,
+                x: (ghostSlots[index] ?? [60 + index * 80])[0],
+                y: H - 90,
               }));
               scene.time.addEvent({
-                delay: 7200,
+                delay: 7600,
                 loop: true,
                 callback: () => {
-                  const ghost = ghostPlates[Math.floor(Math.random() * ghostPlates.length)];
+                  if (destroyed) return;
+                  const ghost = plates[Math.floor(Math.random() * plates.length)];
                   if (!ghost) return;
                   const fish = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
                   const balloon = scene.add
                     .text(ghost.x, ghost.y, `${ghost.nick} pescou ${fish}`, {
                       fontFamily: PLATE_FONT,
-                      fontSize: "12px",
+                      fontSize: "11px",
                       fontStyle: "700",
-                      color: "#0d1b24",
-                      backgroundColor: "#fdf6e3",
-                      padding: { x: 8, y: 4 },
+                      color: "#0b0912",
+                      backgroundColor: "#f7f4ff",
+                      padding: { x: 7, y: 4 },
                     })
                     .setOrigin(0.5)
                     .setAlpha(0)
@@ -551,51 +889,88 @@ export default function PhaserGame({
                     targets: balloon,
                     alpha: 1,
                     y: ghost.y - 16,
-                    duration: 400,
+                    duration: 380,
                     yoyo: true,
-                    hold: 2600,
+                    hold: 2400,
                     onComplete: () => balloon.destroy(),
                   });
                 },
               });
             }
 
-            /* ---------------- loop ---------------- */
+            /* ---------------------------------------------------------- */
+            /* primeiro plano                                              */
+            /* ---------------------------------------------------------- */
+            const nearShore = scene.add.graphics().setDepth(26);
+            nearShore.fillStyle(0x05040a, 0.85).fillRect(0, H - 40, W, 40);
+            nearShore.fillStyle(palette.grass, 1).fillEllipse(W / 2, H - 30, W + 120, 46);
+            for (let i = 0; i < 34; i++) {
+              const gx = (i * 83) % W;
+              const gh = 6 + ((i * 7) % 14);
+              nearShore.fillStyle(palette.grass, 1).fillRect(gx, H - 40 - gh, 2, gh);
+              nearShore.fillStyle(palette.land, 0.8).fillRect(gx, H - 40 - gh, 1, gh);
+            }
+            for (let i = 0; i < 12; i++) {
+              const sx = (i * 197 + 40) % W;
+              nearShore.fillStyle(0x3a3450, 0.8).fillEllipse(sx, H - 34, 8, 3);
+            }
+            // juncos na beira
+            for (let i = 0; i < 9; i++) {
+              const rx = 24 + i * 112 + (i % 2) * 24;
+              const rh = 26 + (i % 4) * 10;
+              const reed = scene.add.graphics().setDepth(27);
+              reed.lineStyle(2, 0x2f6b52, 1).lineBetween(rx, H - 36, rx + 3, H - 36 - rh);
+              reed.fillStyle(0x8f6849, 1).fillRect(rx + 1, H - 38 - rh, 4, 8);
+              reed.fillStyle(0x3f8a66, 0.9).fillRect(rx + 2, H - 34 - rh, 3, rh - 6);
+            }
+
+            // vinheta
+            const vignette = scene.add.graphics().setDepth(50);
+            vignette.fillStyle(0x05040a, 0.34).fillRect(0, 0, W, 10);
+            vignette.fillStyle(0x05040a, 0.3).fillRect(0, 0, 8, H);
+            vignette.fillStyle(0x05040a, 0.3).fillRect(W - 8, 0, 8, H);
+            vignette.fillStyle(0x05040a, 0.42).fillRect(0, H - 8, W, 8);
+
+            /* ---------------------------------------------------------- */
+            /* loop                                                        */
+            /* ---------------------------------------------------------- */
             scene.__fishy = state;
             scene.__fishy.updateVisuals = (time: number) => {
               const t = time / 1000;
-              water.tilePositionX += 0.22;
-              water.tilePositionY = Math.sin(t * 0.6) * 2;
+              water.tilePositionX += 0.18;
+              water.tilePositionY = Math.sin(t * 0.55) * 2;
+              aurora.x = Math.sin(t * 0.08) * 14;
+              duck.rotation = Math.sin(t * 1.1) * 0.04;
 
-              const bobX = playerX + 132;
-              const bobY = horizon + 78 + Math.sin(t * 1.7) * 3;
+              const bobX = playerX + 166 + Math.sin(t * 0.9) * 4;
+              const bobY = horizon + 142 + Math.sin(t * 1.8) * 4;
               state.bobber.x = bobX;
               state.bobber.y = bobY;
 
-              const handX = playerX + 24;
-              const handY = playerY - 68;
-              const tipX = playerX + 34;
-              const tipY = playerY - 152;
+              const handX = playerX + 34;
+              const handY = playerFoot - 70;
+              const tipX = playerX + 62;
+              const tipY = playerFoot - 158;
 
               rodGfx.clear();
-              rodGfx.lineStyle(3, 0x4d2f1c, 1).lineBetween(handX, handY, tipX - 4, tipY + 14);
-              rodGfx.lineStyle(2, 0xcfa55f, 1).lineBetween(handX + 2, handY - 2, tipX - 4, tipY + 12);
+              rodGfx.lineStyle(3, 0x8f6849, 1).lineBetween(handX, handY, tipX, tipY);
+              rodGfx.lineStyle(2, 0xd8b394, 1).lineBetween(handX + 2, handY - 2, tipX, tipY + 2);
               if (active) {
-                rodGfx.lineStyle(1, 0xfdf6e3, 0.8).lineBetween(tipX, tipY, bobX, bobY);
-                rodGfx.fillStyle(0xef7d5b, 1).fillCircle(bobX, bobY, 4);
-                rodGfx.fillStyle(0xfdf6e3, 1).fillRect(bobX - 1, bobY - 4, 2, 4);
-                rodGfx.lineStyle(1, 0xa5e6f0, 0.35);
+                rodGfx.lineStyle(1, 0xf7f4ff, 0.75).lineBetween(tipX, tipY, bobX, bobY);
+                rodGfx.fillStyle(0xff8fbd, 1).fillCircle(bobX, bobY, 4);
+                rodGfx.fillStyle(0xf7f4ff, 1).fillRect(bobX - 1, bobY - 4, 2, 4);
+                rodGfx.lineStyle(1, 0xa5f3fc, 0.3);
                 rodGfx.strokeEllipse(bobX, bobY + 6, 30 + Math.sin(t * 2) * 8, 8);
-                rodGfx.strokeEllipse(bobX, bobY + 6, 50 + Math.cos(t * 1.4) * 10, 12);
+                rodGfx.strokeEllipse(bobX, bobY + 6, 52 + Math.cos(t * 1.4) * 10, 12);
               }
             };
 
             if (active) {
               scene.time.addEvent({
-                delay: 3400,
+                delay: 3200,
                 loop: true,
                 callback: () => {
-                  splash.explode(7, state.bobber.x, state.bobber.y);
+                  if (!destroyed) splash.explode(6, state.bobber.x, state.bobber.y);
                 },
               });
             }
@@ -610,7 +985,7 @@ export default function PhaserGame({
           width: W,
           height: H,
           parent: containerRef.current,
-          backgroundColor: "#0a1a22",
+          backgroundColor: "#05040a",
           pixelArt: false,
           roundPixels: false,
           antialias: true,
@@ -641,9 +1016,9 @@ export default function PhaserGame({
 
   if (failed) {
     return (
-      <div className={cn("relative overflow-hidden rounded-[5px] border-2 border-black/60", className)}>
+      <div className={cn("relative overflow-hidden rounded-[14px] border border-white/10", className)}>
         <LakeScene variant={mode === "collective" ? "coletivo" : "lago"} level={levelCasa} ghostCount={ghosts.length} />
-        <p className="absolute bottom-2 left-2 rounded bg-night/80 px-2 py-1 text-[10px] text-cream">
+        <p className="absolute bottom-2 left-2 rounded-full border border-white/10 bg-black/70 px-2 py-1 text-[10px] text-cream">
           Modo ilustração (canvas indisponível neste navegador)
         </p>
       </div>
@@ -654,9 +1029,9 @@ export default function PhaserGame({
     <div
       ref={containerRef}
       role="img"
-      aria-label={`Lago em arte 2D com ${nickname ?? "seu personagem"} pescando`}
+      aria-label={`Lago em pixel art com ${nickname ?? "seu avatar"} pescando`}
       className={cn(
-        "relative aspect-[16/9] w-full overflow-hidden rounded-[5px] border-2 border-black/60 bg-night sm:aspect-[24/11]",
+        "relative aspect-[16/9] w-full overflow-hidden rounded-[14px] bg-night sm:aspect-[24/11]",
         className,
       )}
     />

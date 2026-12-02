@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
 
 const tones = {
-  water: "#45b8cd",
-  gold: "#f7cf62",
-  coral: "#ef7d5b",
-  leaf: "#7cbf6a",
-  rune: "#a58ae8",
+  water: "#a78bfa",
+  gold: "#ffd166",
+  coral: "#ff8fbd",
+  leaf: "#6ee7b7",
+  rune: "#c4b5fd",
 } as const;
 
 export function ProgressBar({

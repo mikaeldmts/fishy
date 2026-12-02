@@ -26,7 +26,7 @@ function RankTable({ entries, tipo }: { entries: RankEntry[]; tipo: Tipo }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] text-left text-sm">
-        <thead className="bg-sand-200/70 font-display text-[11px] uppercase tracking-widest text-ink/60">
+        <thead className="bg-white/[0.03] font-display text-[11px] uppercase tracking-widest text-ink/50">
           <tr>
             <th className="px-4 py-3">#</th>
             <th className="px-4 py-3">Pescador</th>
@@ -101,7 +101,7 @@ export default async function RankingPage({
         <RankTable entries={entries} tipo={tipoAtivo} />
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-pixel border-2 border-ink/15 bg-cream/70 px-4 py-3">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
         <p className="text-xs uppercase tracking-widest text-ink/50">
           Atualizado {snapshot?.updatedAt ? new Date(snapshot.updatedAt).toLocaleString("pt-BR") : "—"}
         </p>

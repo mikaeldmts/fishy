@@ -1,556 +1,1049 @@
-import { getCharacter, getSkin, type CharacterDef, type SkinDef } from "./characters";
-
 /**
- * Arte vetorial dos pescadores.
+ * Avatares em pixel art, desenhados em uma grade de 32x40 "pixels".
  *
- * Diferente do sprite de blocos antigo, cada personagem é montado em camadas
- * (capa, armadura, cabelo, rosto, arma e efeitos da skin) com gradientes e
- * curvas, no estilo dos RPGs de ação 2D. O SVG é renderizado com antialias no
- * canvas do Phaser e reaproveitado nos retratos da interface.
+ * Cada personagem define silhueta (cabelo, roupa, prop) e cor base; cada skin
+ * sobrescreve roupa/cabelo, adiciona acessório, prop e efeitos. O resultado é um
+ * SVG com `shape-rendering="crispEdges"`, então dá para usar em qualquer tamanho
+ * — avatar da UI, cards da loja e textura do Phaser — sem ficar borrado.
  */
 
-interface Palette {
-  outfit: string;
-  outfitDark: string;
-  trim: string;
-  trimDark: string;
-  hair: string;
+export type HairStyle = "bob" | "twin" | "spiky" | "long" | "buns" | "curly" | "short";
+export type OutfitStyle =
+  | "dress"
+  | "hoodie"
+  | "overalls"
+  | "coat"
+  | "sailor"
+  | "robe"
+  | "apron"
+  | "pajama";
+export type AccessoryId =
+  | "none"
+  | "flower"
+  | "bow"
+  | "cap"
+  | "bucket"
+  | "crown"
+  | "halo"
+  | "cat"
+  | "bunny"
+  | "headphones"
+  | "horn"
+  | "sprout"
+  | "beanie"
+  | "antenna";
+export type PropId = "rod" | "net" | "bucket" | "wand" | "icecream" | "lantern" | "fish" | "pot" | "star";
+export type FxId =
+  | "none"
+  | "sparkle"
+  | "bubbles"
+  | "leaves"
+  | "stars"
+  | "fire"
+  | "hearts"
+  | "notes"
+  | "confetti"
+  | "snow"
+  | "rainbow";
+
+interface CharacterLook {
+  hair: HairStyle;
+  outfit: OutfitStyle;
+  prop: PropId;
   skin: string;
-  skinHi: string;
-  skinShade: string;
-  metal: string;
-  metalDark: string;
-  accent: string;
-  aura: string;
-  cape: string;
-  capeDark: string;
-  boot: string;
-  wood: string;
-  woodDark: string;
-  eye: string;
-  /** sufixo único para os ids de gradiente */
-  uidPl: string;
+  hairColor: string;
+  outfitColor: string;
+  trimColor: string;
+  accessory: AccessoryId;
 }
 
-const SKIN_PALETTES: Record<
-  string,
-  Partial<Palette> & { hair?: string }
-> = {
-  clasico: {},
-  dourado: {
-    outfit: "#f7cf62",
-    outfitDark: "#b98a22",
-    trim: "#fff6d0",
-    trimDark: "#d9a83a",
-    hair: "#ffe08a",
-    metal: "#e2b13c",
-    metalDark: "#8a6314",
-    aura: "#f7cf62",
-    cape: "#e2b13c",
-    capeDark: "#8a6314",
-  },
-  espirito: {
-    outfit: "#8fe4f0",
-    outfitDark: "#2b93ab",
-    trim: "#eafcff",
-    trimDark: "#74d3e3",
-    hair: "#eafcff",
-    metal: "#a5e6f0",
-    metalDark: "#1f7188",
-    aura: "#74d3e3",
-    cape: "#45b8cd",
-    capeDark: "#1a5668",
-  },
-  folhas: {
-    outfit: "#7cbf6a",
-    outfitDark: "#356b2e",
-    trim: "#e6f7d8",
-    trimDark: "#58a04c",
-    hair: "#7c9a4a",
-    metal: "#a8db95",
-    metalDark: "#3f7a37",
-    aura: "#a8db95",
-    cape: "#3f7a37",
-    capeDark: "#264d20",
-  },
-  estelar: {
-    outfit: "#8a6bd9",
-    outfitDark: "#3f2a82",
-    trim: "#e6ddff",
-    trimDark: "#6d4fbc",
-    hair: "#d9d0ff",
-    metal: "#c7b6f5",
-    metalDark: "#4a2f8f",
-    aura: "#a58ae8",
-    cape: "#4a2f8f",
-    capeDark: "#241a4d",
-  },
-  brasa: {
-    outfit: "#ef7d5b",
-    outfitDark: "#7d2a14",
-    trim: "#ffd9b8",
-    trimDark: "#d45f3c",
-    hair: "#6b2b1c",
-    metal: "#f79a76",
-    metalDark: "#8a2f18",
-    aura: "#f79a76",
-    cape: "#8a2f18",
-    capeDark: "#3d1208",
-  },
-};
-
-const CHARACTER_BASE: Record<
-  string,
-  Pick<Palette, "outfit" | "outfitDark" | "trim" | "trimDark" | "hair" | "cape" | "capeDark" | "eye" | "aura">
-> = {
+const CHARACTER_LOOKS: Record<string, CharacterLook> = {
   lira: {
-    outfit: "#7cbf6a",
-    outfitDark: "#3f7a37",
-    trim: "#f7cf62",
-    trimDark: "#b98a22",
-    hair: "#e3c184",
-    cape: "#3f7a37",
-    capeDark: "#24491f",
-    eye: "#4f8a3d",
-    aura: "#a8db95",
+    hair: "twin",
+    outfit: "dress",
+    prop: "rod",
+    skin: "#f6c9a8",
+    hairColor: "#8b5a3c",
+    outfitColor: "#7cbf6a",
+    trimColor: "#f7e6a8",
+    accessory: "flower",
   },
   ronan: {
-    outfit: "#8a6bd9",
-    outfitDark: "#4b3490",
-    trim: "#c7b6f5",
-    trimDark: "#6d4fbc",
-    hair: "#3f4a55",
-    cape: "#4b3490",
-    capeDark: "#2a1d55",
-    eye: "#8a6bd9",
-    aura: "#a58ae8",
+    hair: "spiky",
+    outfit: "coat",
+    prop: "net",
+    skin: "#e8b18c",
+    hairColor: "#3f4a55",
+    outfitColor: "#8a6bd9",
+    trimColor: "#d8c8ff",
+    accessory: "none",
   },
   amy: {
-    outfit: "#ef7d5b",
-    outfitDark: "#b34a2c",
-    trim: "#ffe08a",
-    trimDark: "#d9a83a",
-    hair: "#6b4429",
-    cape: "#d45f3c",
-    capeDark: "#7d2a14",
-    eye: "#b9721f",
-    aura: "#ffb08a",
+    hair: "buns",
+    outfit: "dress",
+    prop: "wand",
+    skin: "#f2b98f",
+    hairColor: "#5b3524",
+    outfitColor: "#ef7d5b",
+    trimColor: "#ffe08a",
+    accessory: "bow",
   },
   dio: {
-    outfit: "#45b8cd",
-    outfitDark: "#1f7188",
-    trim: "#a5e6f0",
-    trimDark: "#2b93ab",
-    hair: "#d7f4f9",
-    cape: "#1f7188",
-    capeDark: "#0d3d4d",
-    eye: "#2b93ab",
-    aura: "#a5e6f0",
+    hair: "long",
+    outfit: "robe",
+    prop: "lantern",
+    skin: "#d9a07e",
+    hairColor: "#7fd6e8",
+    outfitColor: "#45b8cd",
+    trimColor: "#d7f4f9",
+    accessory: "halo",
+  },
+  nina: {
+    hair: "short",
+    outfit: "sailor",
+    prop: "fish",
+    skin: "#c98a63",
+    hairColor: "#2f2a3d",
+    outfitColor: "#2b6f9b",
+    trimColor: "#f5f1ff",
+    accessory: "cap",
+  },
+  taro: {
+    hair: "curly",
+    outfit: "apron",
+    prop: "pot",
+    skin: "#b97c56",
+    hairColor: "#241b26",
+    outfitColor: "#f2e4cc",
+    trimColor: "#ef7d5b",
+    accessory: "none",
+  },
+  bibi: {
+    hair: "bob",
+    outfit: "overalls",
+    prop: "net",
+    skin: "#8d5a3e",
+    hairColor: "#231a22",
+    outfitColor: "#5f9e5a",
+    trimColor: "#ffe6a3",
+    accessory: "sprout",
+  },
+  kai: {
+    hair: "long",
+    outfit: "hoodie",
+    prop: "rod",
+    skin: "#f0c6a6",
+    hairColor: "#d8b4fe",
+    outfitColor: "#3f3a72",
+    trimColor: "#8bf0b8",
+    accessory: "headphones",
   },
 };
 
-function clamp(value: number) {
-  return Math.max(0, Math.min(255, Math.round(value)));
+interface SkinStyle {
+  outfit?: string;
+  trim?: string;
+  hair?: string;
+  accessory: AccessoryId;
+  fx: FxId;
+  aura: string;
+  prop?: PropId;
 }
 
-function shift(hex: string, amount: number) {
-  const clean = hex.replace("#", "");
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  const num = parseInt(full, 16);
-  const r = clamp(((num >> 16) & 255) + amount * 255);
-  const g = clamp(((num >> 8) & 255) + amount * 255);
-  const b = clamp((num & 255) + amount * 255);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-}
+const SKIN_STYLES: Record<string, SkinStyle> = {
+  clasico: { accessory: "none", fx: "none", aura: "#e9e3ff" },
+  dourado: {
+    outfit: "#f4c04f",
+    trim: "#fff4c2",
+    accessory: "crown",
+    fx: "sparkle",
+    aura: "#ffd166",
+  },
+  espirito: {
+    outfit: "#5fd6e8",
+    trim: "#d9fbff",
+    accessory: "halo",
+    fx: "bubbles",
+    aura: "#67e8f9",
+  },
+  folhas: {
+    outfit: "#4f9e5c",
+    trim: "#cdffb8",
+    accessory: "sprout",
+    fx: "leaves",
+    aura: "#86efac",
+  },
+  estelar: {
+    outfit: "#5b4a9e",
+    trim: "#e0d4ff",
+    hair: "#c7b6f5",
+    accessory: "halo",
+    fx: "stars",
+    aura: "#c4b5fd",
+  },
+  brasa: {
+    outfit: "#b1402f",
+    trim: "#ffd2a1",
+    hair: "#ff9a6b",
+    accessory: "horn",
+    fx: "fire",
+    aura: "#ff9a6b",
+  },
+  algodao: {
+    outfit: "#ffc2e2",
+    trim: "#fff1fb",
+    hair: "#ffb3dc",
+    accessory: "bow",
+    fx: "hearts",
+    aura: "#ff9ecb",
+  },
+  mare: {
+    outfit: "#2f9bb5",
+    trim: "#c4f7ff",
+    accessory: "none",
+    fx: "sparkle",
+    aura: "#67e8f9",
+  },
+  jardim: {
+    outfit: "#3f8a5c",
+    trim: "#ffe6a3",
+    accessory: "flower",
+    fx: "leaves",
+    aura: "#86efac",
+  },
+  morango: {
+    outfit: "#e8506f",
+    trim: "#ffd6e2",
+    accessory: "bow",
+    fx: "hearts",
+    aura: "#ff8fb3",
+  },
+  sereia: {
+    outfit: "#2ab3a6",
+    trim: "#c8fff4",
+    hair: "#7de8d8",
+    accessory: "crown",
+    fx: "bubbles",
+    aura: "#5eead4",
+  },
+  principe: {
+    outfit: "#3f5fd6",
+    trim: "#ffe6a3",
+    accessory: "crown",
+    fx: "sparkle",
+    aura: "#93c5fd",
+  },
+  gatinho: {
+    outfit: "#f5d9a8",
+    trim: "#fff5df",
+    accessory: "cat",
+    fx: "hearts",
+    aura: "#fcd34d",
+  },
+  coelhinho: {
+    outfit: "#ffd0e4",
+    trim: "#ffffff",
+    accessory: "bunny",
+    fx: "hearts",
+    aura: "#ffb3d1",
+  },
+  fada: {
+    outfit: "#b48af0",
+    trim: "#f6e6ff",
+    hair: "#e9c7ff",
+    accessory: "halo",
+    fx: "sparkle",
+    aura: "#d8b4fe",
+  },
+  cyber: {
+    outfit: "#1c2b45",
+    trim: "#5eead4",
+    hair: "#5eead4",
+    accessory: "headphones",
+    fx: "stars",
+    aura: "#22d3ee",
+  },
+  sakura: {
+    outfit: "#f7b7cf",
+    trim: "#fff0f6",
+    hair: "#ffc9dd",
+    accessory: "flower",
+    fx: "leaves",
+    aura: "#ffb7d5",
+  },
+  amor: {
+    outfit: "#ff6fa5",
+    trim: "#ffe0ec",
+    accessory: "bow",
+    fx: "hearts",
+    aura: "#ff6fa5",
+  },
+  junina: {
+    outfit: "#c94f3d",
+    trim: "#f7e6a8",
+    accessory: "bucket",
+    fx: "confetti",
+    aura: "#ffd166",
+  },
+  neon: {
+    outfit: "#211a3a",
+    trim: "#a3ffef",
+    hair: "#8ef7ff",
+    accessory: "antenna",
+    fx: "stars",
+    aura: "#67e8f9",
+  },
+  sorvete: {
+    outfit: "#ffe3f1",
+    trim: "#b8a4ff",
+    accessory: "beanie",
+    fx: "snow",
+    aura: "#ffe0f0",
+    prop: "icecream",
+  },
+  abelha: {
+    outfit: "#f6c04c",
+    trim: "#3a2a1c",
+    accessory: "antenna",
+    fx: "sparkle",
+    aura: "#ffd166",
+  },
+  pipas: {
+    outfit: "#4aa3e8",
+    trim: "#e8f6ff",
+    accessory: "cap",
+    fx: "confetti",
+    aura: "#7dd3fc",
+  },
+  aurora: {
+    outfit: "#2f8f7f",
+    trim: "#e6fff7",
+    hair: "#a7f3d0",
+    accessory: "halo",
+    fx: "rainbow",
+    aura: "#6ee7b7",
+  },
+  estrela: {
+    outfit: "#e86fa8",
+    trim: "#ffe6a3",
+    accessory: "none",
+    fx: "stars",
+    aura: "#ffd166",
+    prop: "star",
+  },
+  pijama: {
+    outfit: "#b8a4ff",
+    trim: "#f3e8ff",
+    accessory: "beanie",
+    fx: "snow",
+    aura: "#c4b5fd",
+  },
+  patinho: {
+    outfit: "#ffd94f",
+    trim: "#fff4c2",
+    accessory: "cap",
+    fx: "bubbles",
+    aura: "#fde68a",
+  },
+};
 
-const lighten = (hex: string, amount = 0.25) => shift(hex, amount);
-const darken = (hex: string, amount = 0.22) => shift(hex, -amount);
-
-function paletteFor(character: CharacterDef, skin: SkinDef): Palette {
-  const base = CHARACTER_BASE[character.id] ?? CHARACTER_BASE.lira;
-  const override = SKIN_PALETTES[skin.id] ?? {};
-  return {
-    outfit: override.outfit ?? base.outfit,
-    outfitDark: override.outfitDark ?? base.outfitDark,
-    trim: override.trim ?? base.trim,
-    trimDark: override.trimDark ?? base.trimDark,
-    hair: override.hair ?? base.hair,
-    cape: override.cape ?? base.cape,
-    capeDark: override.capeDark ?? base.capeDark,
-    aura: override.aura ?? base.aura,
-    eye: base.eye,
-    skin: "#f6dfc1",
-    skinHi: "#ffeed6",
-    skinShade: "#d9b492",
-    metal: override.metal ?? "#c3ced8",
-    metalDark: override.metalDark ?? "#5c6773",
-    accent: override.trimDark ?? base.trimDark,
-    boot: darken(override.outfitDark ?? base.outfitDark, 0.12),
-    wood: "#a8724c",
-    woodDark: "#4d2f1c",
-    uidPl: `${character.id}-${skin.id}`,
-  };
-}
-
-function defs(p: Palette, uid: string) {
-  return `<defs>
-    <linearGradient id="o-${uid}" x1="0.1" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="${lighten(p.outfit, 0.24)}"/>
-      <stop offset="0.45" stop-color="${p.outfit}"/>
-      <stop offset="1" stop-color="${p.outfitDark}"/>
-    </linearGradient>
-    <linearGradient id="h-${uid}" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="${lighten(p.hair, 0.34)}"/>
-      <stop offset="0.5" stop-color="${p.hair}"/>
-      <stop offset="1" stop-color="${darken(p.hair, 0.3)}"/>
-    </linearGradient>
-    <linearGradient id="s-${uid}" x1="0.3" y1="0" x2="0.7" y2="1">
-      <stop offset="0" stop-color="${p.skinHi}"/>
-      <stop offset="0.65" stop-color="${p.skin}"/>
-      <stop offset="1" stop-color="${p.skinShade}"/>
-    </linearGradient>
-    <linearGradient id="m-${uid}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${lighten(p.metal, 0.5)}"/>
-      <stop offset="0.45" stop-color="${p.metal}"/>
-      <stop offset="1" stop-color="${p.metalDark}"/>
-    </linearGradient>
-    <linearGradient id="c-${uid}" x1="0" y1="0" x2="0.2" y2="1">
-      <stop offset="0" stop-color="${lighten(p.cape, 0.12)}"/>
-      <stop offset="0.55" stop-color="${p.cape}"/>
-      <stop offset="1" stop-color="${p.capeDark}"/>
-    </linearGradient>
-    <radialGradient id="a-${uid}" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="${p.aura}" stop-opacity="0.42"/>
-      <stop offset="0.55" stop-color="${p.aura}" stop-opacity="0.14"/>
-      <stop offset="1" stop-color="${p.aura}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="w-${uid}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${lighten(p.wood, 0.3)}"/>
-      <stop offset="1" stop-color="${p.woodDark}"/>
-    </linearGradient>
-  </defs>`;
-}
+const FALLBACK_LOOK = CHARACTER_LOOKS.lira;
+const FALLBACK_SKIN: SkinStyle = SKIN_STYLES.clasico;
 
 /* ------------------------------------------------------------------ */
-/* partes compartilhadas                                              */
+/* helpers de cor                                                      */
 /* ------------------------------------------------------------------ */
 
-function shadow() {
-  return `<ellipse cx="120" cy="316" rx="58" ry="11" fill="#08161d" opacity="0.42"/>
-  <ellipse cx="120" cy="315" rx="34" ry="6" fill="#08161d" opacity="0.32"/>`;
+function parse(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
 }
 
-function legs(p: Palette) {
-  const seam = `<path d="M120 214 v76" stroke="${darken(p.outfitDark, 0.2)}" stroke-width="2" opacity=".45"/>`;
-  return `
-  <path d="M103 206 C99 240 98 268 100 292 L117 292 C118 266 118 240 117 206 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.3)}" stroke-width="2"/>
-  <path d="M123 206 C122 240 122 266 123 292 L140 292 C142 268 141 240 137 206 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.3)}" stroke-width="2"/>
-  ${seam}
-  <path d="M97 286 h21 v12 q0 8 -7 8 h-10 q-6 0 -6 -8 z" fill="${p.boot}" stroke="${darken(p.boot, 0.35)}" stroke-width="2"/>
-  <path d="M122 286 h21 q6 0 6 8 v4 q0 8 -6 8 h-10 q-7 0 -7 -8 z" fill="${p.boot}" stroke="${darken(p.boot, 0.35)}" stroke-width="2"/>
-  <path d="M96 300 h23 M121 300 h23" stroke="${lighten(p.boot, 0.22)}" stroke-width="2.5" opacity=".7"/>
-  <path d="M100 280 h16 M124 280 h16" stroke="${p.trim}" stroke-width="3" opacity=".8"/>`;
+function toHex(r: number, g: number, b: number): string {
+  const c = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
 }
 
-function eyes(p: Palette) {
-  return `
-  <g stroke-linecap="round">
-    <ellipse cx="110" cy="98" rx="7.6" ry="9" fill="#fffaf1"/>
-    <ellipse cx="130" cy="98" rx="7.6" ry="9" fill="#fffaf1"/>
-    <ellipse cx="111" cy="99" rx="5.1" ry="6.3" fill="${p.eye}"/>
-    <ellipse cx="129" cy="99" rx="5.1" ry="6.3" fill="${p.eye}"/>
-    <ellipse cx="111" cy="100.5" rx="2.5" ry="3.4" fill="#131c25"/>
-    <ellipse cx="129" cy="100.5" rx="2.5" ry="3.4" fill="#131c25"/>
-    <circle cx="108.8" cy="95.6" r="2" fill="#ffffff"/>
-    <circle cx="126.8" cy="95.6" r="2" fill="#ffffff"/>
-    <path d="M102.4 92.4 q7.4 -6.4 15.2 -1.6" fill="none" stroke="#2a1a10" stroke-width="2.6"/>
-    <path d="M122.4 90.8 q7.8 -4.8 15.2 1.6" fill="none" stroke="#2a1a10" stroke-width="2.6"/>
-    <path d="M103 89 q7 -4 13 0" fill="none" stroke="${darken(p.hair, 0.1)}" stroke-width="2.6" opacity=".85"/>
-    <path d="M124 89 q7 -4 13 0" fill="none" stroke="${darken(p.hair, 0.1)}" stroke-width="2.6" opacity=".85"/>
-  </g>`;
+function mix(a: string, b: string, t: number): string {
+  const [r1, g1, b1] = parse(a);
+  const [r2, g2, b2] = parse(b);
+  return toHex(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t);
 }
 
-function face(p: Palette) {
-  return `
-  <ellipse cx="120" cy="103" rx="8" ry="4" fill="${p.aura}" opacity=".12"/>
-  <ellipse cx="101" cy="98" rx="4.2" ry="7.6" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.15)}" stroke-width="1.6"/>
-  <ellipse cx="139" cy="98" rx="4.2" ry="7.6" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.15)}" stroke-width="1.6"/>
-  <path d="M100 74 Q98 106 106 121 Q112 131 120 131 Q128 131 134 121 Q142 106 140 74 Q136 56 120 56 Q104 56 100 74 Z" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.22)}" stroke-width="1.8"/>
-  <path d="M108 126 q12 5 24 0" fill="none" stroke="${p.skinShade}" stroke-width="2" opacity=".55"/>
-  ${eyes(p)}
-  <path d="M118 111 q2 2 4 0" fill="none" stroke="${p.skinShade}" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M114 119 q6 4 12 0" fill="none" stroke="#b5635c" stroke-width="2" stroke-linecap="round"/>
-  <ellipse cx="104" cy="110" rx="5" ry="3" fill="#e58f7d" opacity=".28"/>
-  <ellipse cx="136" cy="110" rx="5" ry="3" fill="#e58f7d" opacity=".28"/>`;
-}
-
-function neck(p: Palette) {
-  return `<path d="M112 118 h16 v14 q-8 6 -16 0 z" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <ellipse cx="120" cy="133" rx="9" ry="4" fill="${darken(p.skinShade, 0.25)}" opacity=".4"/>`;
-}
+const shade = (color: string, amount = 0.26) => mix(color, "#140c1e", amount);
+const lighten = (color: string, amount = 0.22) => mix(color, "#ffffff", amount);
 
 /* ------------------------------------------------------------------ */
-/* personagens                                                        */
+/* grade de pixels                                                     */
 /* ------------------------------------------------------------------ */
 
-function lira(p: Palette) {
-  return `
-  <path d="M95 128 C72 152 64 208 58 266 C84 256 104 252 120 252 C136 252 156 256 182 266 C176 208 168 152 145 128 Z" fill="url(#c-${p.uidPl})" opacity=".95"/>
-  <path d="M120 132 L120 260" stroke="${p.capeDark}" stroke-width="3" opacity=".5"/>
-  <g transform="translate(148 136) rotate(16)">
-    <path d="M0 0 h18 v56 q-9 9 -18 0 z" fill="url(#w-${p.uidPl})" stroke="${p.woodDark}" stroke-width="2"/>
-    <path d="M0 14 h18 M0 30 h18" stroke="${p.trimDark}" stroke-width="2" opacity=".7"/>
-    <path d="M5 -12 L3 2 M9 -14 L9 2 M13 -12 L15 2" stroke="#f0dfb6" stroke-width="2"/>
-    <path d="M3 -14 l3 -6 l3 6 z M9 -16 l3 -6 l3 6 z M15 -14 l3 -6 l3 6 z" fill="${p.trim}"/>
-  </g>
-  <path d="M100 62 C88 74 86 96 90 120 C92 136 96 146 100 148 C96 118 98 90 114 76 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M138 62 C152 74 154 98 150 122 C148 138 144 148 140 150 C144 118 142 90 126 76 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M146 106 C158 124 160 152 152 178 C148 190 142 198 136 202" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="12" stroke-linecap="round"/>
-  <path d="M146 106 C158 124 160 152 152 178 C148 190 142 198 136 202" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="3" stroke-linecap="round" opacity=".5"/>
-  <path d="M143 170 q10 2 9 10 q-2 8 -10 5" fill="none" stroke="${p.trim}" stroke-width="3"/>
-  ${legs(p)}
-  <path d="M93 135 Q120 124 147 135 L151 198 Q120 211 89 198 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.32)}" stroke-width="2.4"/>
-  <path d="M95 141 Q120 131 145 141 L143 155 Q120 147 97 155 Z" fill="${p.trim}" opacity=".92"/>
-  <path d="M97 143 L120 196 L143 143" fill="none" stroke="${p.trimDark}" stroke-width="4" opacity=".85"/>
-  <path d="M89 196 h62 v12 q0 4 -4 4 h-54 q-4 0 -4 -4 z" fill="${darken(p.outfitDark, 0.18)}" stroke="${darken(p.outfitDark, 0.4)}" stroke-width="2"/>
-  <rect x="113" y="195" width="14" height="14" rx="3" fill="${p.trim}" stroke="${p.trimDark}" stroke-width="2"/>
-  <path d="M90 208 L87 246 Q120 260 153 246 L150 208 Q120 220 90 208 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.32)}" stroke-width="2"/>
-  <path d="M96 216 q24 8 48 0" fill="none" stroke="${p.trim}" stroke-width="2.4" opacity=".75"/>
-  <path d="M93 146 C84 158 79 172 77 186" fill="none" stroke="url(#o-${p.uidPl})" stroke-width="14" stroke-linecap="round"/>
-  <path d="M77 184 C75 196 73 206 72 214" fill="none" stroke="${p.woodDark}" stroke-width="11" stroke-linecap="round"/>
-  <path d="M77 184 C75 196 73 206 72 214" fill="none" stroke="${p.trimDark}" stroke-width="2" stroke-linecap="round" opacity=".7"/>
-  <path d="M148 146 C157 158 162 178 164 200" fill="none" stroke="url(#o-${p.uidPl})" stroke-width="14" stroke-linecap="round"/>
-  <path d="M162 198 C165 204 166 208 167 212" fill="none" stroke="${p.woodDark}" stroke-width="10" stroke-linecap="round"/>
-  <path d="M79 188 h12 M77 196 h11 M158 192 h12 M160 200 h11" stroke="${p.trim}" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="71" cy="221" r="7" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <circle cx="167" cy="211" r="7" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <path d="M86 140 q10 -6 18 2 l-4 12 q-9 2 -14 -4 z" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="1.6"/>
-  <path d="M82 205 q8 4 16 0" fill="none" stroke="${p.woodDark}" stroke-width="2" opacity=".6"/>
-  ${neck(p)}
-  ${face(p)}
-  <path d="M100 87 C96 62 108 52 120 52 C133 52 143 62 140 87 C136 70 130 64 124 74 C118 62 105 68 100 87 Z" fill="url(#h-${p.uidPl})" stroke="${darken(p.hair, 0.28)}" stroke-width="1.6"/>
-  <path d="M104 84 q10 -8 22 -3" fill="none" stroke="${lighten(p.hair, 0.35)}" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>
-  <path d="M104 66 C110 58 128 56 136 66" fill="none" stroke="${lighten(p.hair, 0.35)}" stroke-width="3" stroke-linecap="round" opacity=".75"/>
-  <path d="M139 92 q5 24 -2 42" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="9" stroke-linecap="round"/>
-  <path d="M100 80 l-7 4" stroke="${p.trim}" stroke-width="2"/>
-  <g stroke-linecap="round">
-    <path d="M70 136 C40 178 40 272 70 306" fill="none" stroke="url(#w-${p.uidPl})" stroke-width="7"/>
-    <path d="M70 138 C46 180 46 268 70 302" fill="none" stroke="${p.trim}" stroke-width="2.2" opacity=".75"/>
-    <path d="M70 142 L70 302" stroke="#f5ead2" stroke-width="1.4" opacity=".95"/>
-    <path d="M62 210 q10 -14 20 0" fill="none" stroke="${p.woodDark}" stroke-width="6"/>
-    <path d="M60 206 q10 -10 24 0" fill="none" stroke="${p.trimDark}" stroke-width="2" opacity=".7"/>
-  </g>`;
+type Rect = [x: number, y: number, w: number, h: number, color: string, opacity?: number];
+
+/**
+ * Junta os retângulos por cor em um único <path>. São ~150 retângulos por
+ * avatar: agrupados, a loja inteira renderiza dezenas de nós em vez de milhares.
+ */
+function toPaths(parts: Rect[]): string {
+  const groups = new Map<string, { color: string; opacity?: number; d: string[] }>();
+  for (const [x, y, w, h, color, opacity] of parts) {
+    if (w <= 0 || h <= 0) continue;
+    const key = `${color}|${opacity ?? ""}`;
+    const group = groups.get(key) ?? { color, opacity, d: [] };
+    group.d.push(`M${x} ${y}h${w}v${h}h${-w}z`);
+    groups.set(key, group);
+  }
+  let out = "";
+  for (const { color, opacity, d } of groups.values()) {
+    out += `<path d="${d.join("")}" fill="${color}"${
+      opacity !== undefined ? ` opacity="${opacity}"` : ""
+    }/>`;
+  }
+  return out;
 }
 
-function ronan(p: Palette) {
-  return `
-  <path d="M99 126 C70 152 58 214 52 276 L188 276 C182 214 170 152 141 126 Z" fill="url(#c-${p.uidPl})"/>
-  <path d="M120 130 L120 274" stroke="${p.capeDark}" stroke-width="4" opacity=".55"/>
-  <path d="M92 100 C88 116 90 132 97 140 L104 132 C98 118 98 108 102 98 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M148 100 C152 116 150 132 143 140 L136 132 C142 118 142 108 138 98 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M74 140 C50 166 44 224 44 278 L60 278 C62 226 66 176 86 152 Z" fill="url(#c-${p.uidPl})" opacity=".9"/>
-  ${legs(p)}
-  <path d="M92 134 Q120 123 148 134 L152 196 Q120 210 88 196 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.35)}" stroke-width="2.6"/>
-  <path d="M96 137 Q120 128 144 137 L146 156 Q120 147 94 156 Z" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2"/>
-  <path d="M104 141 L120 152 L136 141" fill="none" stroke="${lighten(p.metal, 0.45)}" stroke-width="2" opacity=".9"/>
-  <path d="M104 161 L120 184 L136 161" fill="none" stroke="${p.trim}" stroke-width="3" opacity=".85"/>
-  <path d="M101 190 L120 199 L139 190 L146 250 L120 262 L94 250 Z" fill="${p.trimDark}" stroke="${darken(p.trimDark, 0.3)}" stroke-width="2"/>
-  <path d="M108 196 L120 202 L132 196" fill="none" stroke="${lighten(p.trim, 0.3)}" stroke-width="2.4"/>
-  <ellipse cx="86" cy="148" rx="17" ry="12" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2.2"/>
-  <ellipse cx="86" cy="144" rx="13" ry="6" fill="${lighten(p.metal, 0.3)}" opacity=".5"/>
-  <path d="M72 150 q14 8 28 0" fill="none" stroke="${p.trim}" stroke-width="2"/>
-  <ellipse cx="154" cy="148" rx="17" ry="12" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2.2"/>
-  <ellipse cx="154" cy="144" rx="13" ry="6" fill="${lighten(p.metal, 0.3)}" opacity=".5"/>
-  <path d="M140 150 q14 8 28 0" fill="none" stroke="${p.trim}" stroke-width="2"/>
-  <path d="M80 152 C68 166 62 194 62 214" fill="none" stroke="url(#m-${p.uidPl})" stroke-width="15" stroke-linecap="round"/>
-  <path d="M160 152 C172 166 178 194 178 214" fill="none" stroke="url(#m-${p.uidPl})" stroke-width="15" stroke-linecap="round"/>
-  <path d="M60 206 h14 M174 206 h14" stroke="${p.trim}" stroke-width="3"/>
-  <circle cx="62" cy="220" r="8" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2"/>
-  <circle cx="178" cy="220" r="8" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2"/>
-  ${neck(p)}
-  ${face(p)}
-  <path d="M100 84 C97 60 108 52 120 52 C132 52 143 60 140 84 C136 72 131 66 126 72 L122 62 L117 73 L112 62 L108 72 C105 68 102 72 100 84 Z" fill="url(#h-${p.uidPl})" stroke="${darken(p.hair, 0.3)}" stroke-width="1.6"/>
-  <path d="M106 76 q8 -8 16 -4" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="2.2" stroke-linecap="round" opacity=".6"/>
-  <path d="M101 70 q19 -18 38 0" fill="none" stroke="${p.trim}" stroke-width="4"/>
-  <path d="M139 72 q6 20 1 34" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="8" stroke-linecap="round"/>
-  <path d="M104 148 l-6 82" stroke="${p.metalDark}" stroke-width="2" opacity=".4"/>
-  <g transform="translate(172 0) rotate(4)">
-    <path d="M-8 150 L8 150 L10 288 L0 304 L-10 288 Z" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2.2"/>
-    <path d="M0 158 L0 292" stroke="#ffffff" stroke-width="2.2" opacity=".5"/>
-    <path d="M-8 150 L8 150" stroke="${lighten(p.metal, 0.6)}" stroke-width="2.5"/>
-    <rect x="-26" y="138" width="52" height="12" rx="6" fill="${p.trim}" stroke="${p.trimDark}" stroke-width="2"/>
-    <path d="M-26 138 q-8 -8 -2 -14 q6 4 8 14 z M26 138 q8 -8 2 -14 q-6 4 -8 14 z" fill="${p.trim}" opacity=".9"/>
-    <rect x="-6" y="116" width="12" height="24" rx="4" fill="${p.wood}" stroke="${p.woodDark}" stroke-width="2"/>
-    <circle cx="0" cy="110" r="8" fill="${p.trim}" stroke="${p.trimDark}" stroke-width="2"/>
-    <circle cx="0" cy="110" r="3" fill="${p.metalDark}" opacity=".6"/>
-  </g>`;
-}
-
-function amy(p: Palette) {
-  return `
-  <path d="M96 118 C76 132 66 150 62 172 C58 148 66 124 82 112 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M144 118 C164 132 174 150 178 172 C182 148 174 124 158 112 Z" fill="url(#h-${p.uidPl})"/>
-  <path d="M88 198 C74 226 64 260 60 290 C88 302 152 302 180 290 C176 260 166 226 152 198 Z" fill="url(#c-${p.uidPl})" stroke="${darken(p.capeDark, 0.3)}" stroke-width="2.2"/>
-  <path d="M96 202 C88 230 84 256 82 282 C102 290 138 290 158 282 C156 256 152 230 144 202 Z" fill="url(#o-${p.uidPl})" opacity=".92"/>
-  <path d="M120 206 L120 288" stroke="${p.trimDark}" stroke-width="2.5" opacity=".5"/>
-  <path d="M82 264 q38 14 76 0" fill="none" stroke="${p.trim}" stroke-width="3" opacity=".85"/>
-  <path d="M86 282 q34 12 68 0" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".6"/>
-  ${legs(p)}
-  <path d="M97 134 Q120 124 143 134 L146 176 Q120 186 94 176 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.3)}" stroke-width="2.2"/>
-  <path d="M97 134 Q120 146 143 134" fill="none" stroke="${p.trim}" stroke-width="3.5"/>
-  <path d="M101 140 L120 158 L139 140" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".7"/>
-  <path d="M93 168 Q120 180 147 168 L150 186 Q120 198 90 186 Z" fill="${p.trim}" stroke="${p.trimDark}" stroke-width="2"/>
-  <path d="M120 184 l-10 12 l10 8 l10 -8 z" fill="${p.outfit}" stroke="${p.trimDark}" stroke-width="1.5"/>
-  <path d="M148 178 C160 184 168 198 170 214" fill="none" stroke="${p.trimDark}" stroke-width="6" stroke-linecap="round"/>
-  <path d="M148 178 C160 182 174 190 184 204" fill="none" stroke="${p.trim}" stroke-width="4" stroke-linecap="round" opacity=".9"/>
-  <path d="M94 150 C82 162 74 190 73 212" fill="none" stroke="url(#s-${p.uidPl})" stroke-width="10" stroke-linecap="round"/>
-  <path d="M146 150 C158 160 164 184 166 204" fill="none" stroke="url(#s-${p.uidPl})" stroke-width="10" stroke-linecap="round"/>
-  <path d="M74 192 q12 -2 12 6 M72 200 q12 -2 12 6" fill="none" stroke="${p.trim}" stroke-width="3"/>
-  <path d="M162 188 q-12 0 -10 8 M164 196 q-12 0 -10 8" fill="none" stroke="${p.trim}" stroke-width="3"/>
-  <circle cx="72" cy="216" r="6.5" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <circle cx="166" cy="210" r="6.5" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <circle cx="166" cy="210" r="16" fill="none" stroke="${p.trim}" stroke-width="5"/>
-  <circle cx="166" cy="210" r="16" fill="none" stroke="${lighten(p.trim, 0.4)}" stroke-width="2"/>
-  <circle cx="166" cy="210" r="9" fill="none" stroke="${p.trimDark}" stroke-width="2" opacity=".85"/>
-  <path d="M166 194 v32 M150 210 h32" stroke="${p.trimDark}" stroke-width="2.4" opacity=".85"/>
-  <path d="M155 199 l22 22 M177 199 l-22 22" stroke="${p.trim}" stroke-width="1.4" opacity=".7"/>
-  ${neck(p)}
-  ${face(p)}
-  <path d="M98 87 C93 60 106 52 120 52 C134 52 147 60 142 87 C137 68 130 62 124 74 C118 61 104 67 98 87 Z" fill="url(#h-${p.uidPl})" stroke="${darken(p.hair, 0.28)}" stroke-width="1.6"/>
-  <path d="M104 82 q10 -8 22 -3" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
-  <path d="M104 64 q16 -10 32 0" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="3" opacity=".7"/>
-  <path d="M101 86 C96 108 96 130 100 146" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="8" stroke-linecap="round"/>
-  <path d="M139 86 C144 108 144 130 140 146" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="100" cy="104" r="3" fill="${p.trim}"/>
-  <circle cx="140" cy="104" r="3" fill="${p.trim}"/>
-  <circle cx="101" cy="122" r="2.4" fill="${p.trim}"/>
-  <circle cx="139" cy="122" r="2.4" fill="${p.trim}"/>`;
-}
-
-function dio(p: Palette) {
-  return `
-  <path d="M97 126 C74 144 64 192 58 248 C84 240 104 236 120 236 C136 236 156 240 182 248 C176 192 166 144 143 126 Z" fill="url(#c-${p.uidPl})" opacity=".55"/>
-  <path d="M120 134 L120 240" stroke="${p.capeDark}" stroke-width="3" opacity=".4"/>
-  <path d="M102 62 C90 76 88 102 94 124" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="10" stroke-linecap="round"/>
-  <path d="M138 62 C152 76 154 104 148 128" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="10" stroke-linecap="round"/>
-  <path d="M148 118 C166 136 172 170 166 200 C163 214 156 222 150 224" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="11" stroke-linecap="round"/>
-  <path d="M148 118 C166 136 172 170 166 200 C163 214 156 222 150 224" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>
-  <ellipse cx="150" cy="206" rx="7" ry="5" fill="${p.trim}" opacity=".9"/>
-  ${legs(p)}
-  <path d="M92 134 Q120 123 148 134 L166 262 Q120 280 74 262 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.34)}" stroke-width="2.6"/>
-  <path d="M96 139 Q120 129 144 139 L146 153 Q120 145 94 153 Z" fill="${p.trim}" opacity=".9"/>
-  <path d="M120 152 L120 268" stroke="${p.trimDark}" stroke-width="3" opacity=".55"/>
-  <circle cx="120" cy="196" r="17" fill="#0d2a33" opacity=".55" stroke="${p.trim}" stroke-width="2"/>
-  <path d="M112 196 q8 -12 16 0 q-8 12 -16 0 z" fill="${p.trim}" opacity=".9"/>
-  <path d="M120 183 v26" stroke="${p.trim}" stroke-width="1.5" opacity=".7"/>
-  <path d="M90 142 C68 150 58 186 62 224 C76 230 88 224 94 212 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.34)}" stroke-width="2.2"/>
-  <path d="M150 142 C172 150 182 186 178 224 C164 230 152 224 146 212 Z" fill="url(#o-${p.uidPl})" stroke="${darken(p.outfitDark, 0.34)}" stroke-width="2.2"/>
-  <path d="M62 214 q12 8 24 2 l-2 10 q-12 6 -24 -2 z" fill="${p.outfitDark}" stroke="${p.trimDark}" stroke-width="1.6"/>
-  <path d="M178 214 q-12 8 -24 2 l2 10 q12 6 24 -2 z" fill="${p.outfitDark}" stroke="${p.trimDark}" stroke-width="1.6"/>
-  <path d="M64 216 q10 10 22 4" fill="none" stroke="${p.trim}" stroke-width="2.4" opacity=".8"/>
-  <path d="M176 216 q-10 10 -22 4" fill="none" stroke="${p.trim}" stroke-width="2.4" opacity=".8"/>
-  <circle cx="68" cy="226" r="6.5" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <circle cx="172" cy="226" r="6.5" fill="url(#s-${p.uidPl})" stroke="${darken(p.skinShade, 0.2)}" stroke-width="1.5"/>
-  <path d="M96 254 q24 6 48 0" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".55"/>
-  <circle cx="72" cy="152" r="9" fill="${p.trim}" opacity=".35"/>
-  <circle cx="72" cy="152" r="5" fill="${p.trim}" opacity=".85"/>
-  <circle cx="72" cy="152" r="2" fill="#ffffff"/>
-  ${neck(p)}
-  ${face(p)}
-  <path d="M99 84 C96 60 108 52 120 52 C134 52 145 60 141 86 C137 68 132 62 126 72 C120 59 105 66 99 84 Z" fill="url(#h-${p.uidPl})" stroke="${darken(p.hair, 0.26)}" stroke-width="1.6"/>
-  <path d="M105 78 q10 -8 22 -3" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="2.2" stroke-linecap="round" opacity=".6"/>
-  <path d="M127 58 C142 62 144 86 138 110" fill="none" stroke="url(#h-${p.uidPl})" stroke-width="7" stroke-linecap="round"/>
-  <path d="M103 64 q17 -9 33 0" fill="none" stroke="${lighten(p.hair, 0.3)}" stroke-width="3" opacity=".7"/>
-  <path d="M119 55 q3 -10 10 -12 q-2 9 -6 13" fill="${p.trim}" opacity=".9"/>
-  <g transform="translate(204 0) rotate(4)">
-    <path d="M0 116 L0 320" stroke="url(#w-${p.uidPl})" stroke-width="9" stroke-linecap="round"/>
-    <path d="M0 108 L0 314" stroke="${lighten(p.trim, 0.2)}" stroke-width="2" opacity=".55"/>
-    <path d="M-4 128 q-12 -4 -10 -14 M4 150 q10 4 8 14" fill="none" stroke="${p.trim}" stroke-width="2.4"/>
-    <path d="M-10 112 q-16 -18 0 -38 q16 20 0 38 z" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="1.8"/>
-    <circle cx="0" cy="96" r="12" fill="url(#m-${p.uidPl})" stroke="${p.metalDark}" stroke-width="2"/>
-    <circle cx="0" cy="96" r="6" fill="${p.trim}" opacity=".95"/>
-    <circle cx="-2.5" cy="93" r="2" fill="#ffffff" opacity=".85"/>
-  </g>`;
-}
+const px = (x: number, y: number, w: number, h: number, color: string, opacity?: number): Rect => [
+  x,
+  y,
+  w,
+  h,
+  color,
+  opacity,
+];
 
 /* ------------------------------------------------------------------ */
-/* efeitos das skins                                                  */
+/* cabeça, rosto e cabelo                                              */
 /* ------------------------------------------------------------------ */
 
-function sparkle(x: number, y: number, size: number, color: string, opacity = 0.9) {
-  return `<path d="M${x} ${y - size} L${x + size * 0.28} ${y - size * 0.28} L${x + size} ${y} L${x + size * 0.28} ${y + size * 0.28} L${x} ${y + size} L${x - size * 0.28} ${y + size * 0.28} L${x - size} ${y} L${x - size * 0.28} ${y - size * 0.28} Z" fill="${color}" opacity="${opacity}"/>`;
-}
-
-function leaf(x: number, y: number, angle: number, size: number, color: string, opacity = 0.9) {
-  return `<g transform="translate(${x} ${y}) rotate(${angle})"><path d="M0 0 C${size * 0.7} ${-size * 0.55} ${size * 1.4} ${size * 0.2} ${size * 1.7} ${size * 0.55} C${size * 1.1} ${size * 1.05} ${size * 0.35} ${size * 0.75} 0 0 Z" fill="${color}" opacity="${opacity}"/><path d="M0 0 L${size * 1.5} ${size * 0.55}" stroke="${darken(color, 0.3)}" stroke-width="1"/></g>`;
-}
-
-function skinFx(characterId: string, p: Palette, skin: SkinDef) {
-  const base = skin.id;
-  const common = `<ellipse cx="120" cy="150" rx="96" ry="152" fill="url(#a-${p.uidPl})"/>`;
-  switch (base) {
-    case "dourado":
-      return `${common}
-      <path d="M102 62 Q120 48 138 62 L134 68 Q120 58 106 68 Z" fill="${p.trim}" stroke="${p.metalDark}" stroke-width="2"/>
-      <path d="M120 52 l4 7 l8 1 l-6 6 l2 8 l-8 -4 l-8 4 l2 -8 l-6 -6 l8 -1 z" fill="${p.trim}" stroke="${p.metalDark}" stroke-width="1.6"/>
-      <path d="M92 128 q28 12 56 0" fill="none" stroke="${p.metal}" stroke-width="4" opacity=".9"/>
-      ${sparkle(58, 96, 6, p.trim, 0.95)}
-      ${sparkle(176, 132, 5, p.trim, 0.85)}
-      ${sparkle(70, 214, 4, p.trim, 0.7)}
-      ${sparkle(170, 252, 5, p.trim, 0.8)}
-      ${sparkle(96, 268, 3.4, p.trim, 0.6)}`;
-    case "espirito":
-      return `${common}
-      <path d="M76 268 q14 24 44 24 q30 0 44 -24 q-6 -8 -16 -6 q8 16 -4 22 q-8 4 -12 -6 q4 -12 -12 -14 q-16 2 -12 14 q-4 10 -12 6 q-12 -6 -4 -22 q-10 -2 -16 6 Z" fill="${p.aura}" opacity=".35"/>
-      <circle cx="62" cy="150" r="7" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".8"/>
-      <circle cx="180" cy="118" r="5" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".75"/>
-      <circle cx="168" cy="216" r="9" fill="none" stroke="${p.trim}" stroke-width="2" opacity=".6"/>
-      <circle cx="78" cy="248" r="4" fill="${p.trim}" opacity=".6"/>
-      <circle cx="86" cy="192" r="3" fill="${p.trim}" opacity=".5"/>`;
-    case "folhas":
-      return `${common}
-      <path d="M80 138 q14 -18 34 -6 q-16 14 -34 6 Z" fill="${lighten(p.outfit, 0.2)}" stroke="${p.outfitDark}" stroke-width="1.6"/>
-      <path d="M160 138 q-14 -18 -34 -6 q16 14 34 6 Z" fill="${lighten(p.outfit, 0.2)}" stroke="${p.outfitDark}" stroke-width="1.6"/>
-      <path d="M108 56 q-12 -18 -20 -22 q4 14 12 24" fill="none" stroke="${p.woodDark}" stroke-width="4" stroke-linecap="round"/>
-      <path d="M132 56 q12 -18 20 -22 q-4 14 -12 24" fill="none" stroke="${p.woodDark}" stroke-width="4" stroke-linecap="round"/>
-      ${leaf(58, 118, -30, 9, p.outfit, 0.9)}
-      ${leaf(176, 168, 150, 7, p.outfit, 0.8)}
-      ${leaf(72, 244, 20, 8, p.outfit, 0.75)}
-      ${leaf(166, 258, -140, 6, p.outfit, 0.7)}`;
-    case "estelar":
-      return `${common}
-      <path d="M83 84 a38 38 0 1 0 74 0 a30 30 0 1 1 -74 0 z" fill="${p.trim}" opacity=".45"/>
-      <circle cx="96" cy="70" r="2.4" fill="#fff8d8"/>
-      <circle cx="154" cy="112" r="2" fill="#fff8d8"/>
-      <circle cx="72" cy="188" r="2.2" fill="${p.trim}"/>
-      <circle cx="176" cy="196" r="1.8" fill="${p.trim}"/>
-      <circle cx="88" cy="262" r="2" fill="${p.trim}"/>
-      <circle cx="158" cy="272" r="1.8" fill="${p.trim}"/>
-      ${sparkle(64, 96, 5.5, p.trim, 0.95)}
-      ${sparkle(182, 148, 4.5, p.trim, 0.85)}
-      ${sparkle(78, 224, 4, p.trim, 0.7)}`;
-    case "brasa":
-      return `${common}
-      <path d="M86 146 q-10 -22 4 -34 q2 16 10 20 q-2 -14 6 -22 q8 18 2 34 q-10 8 -22 2 Z" fill="${p.trim}" opacity=".85"/>
-      <path d="M154 146 q10 -22 -4 -34 q-2 16 -10 20 q2 -14 -6 -22 q-8 18 -2 34 q10 8 22 2 Z" fill="${p.trim}" opacity=".85"/>
-      <path d="M106 170 l7 20 l-8 6 M136 186 l-6 22" stroke="${p.trim}" stroke-width="2.4" opacity=".7" fill="none"/>
-      <circle cx="66" cy="180" r="3.4" fill="${p.trim}" opacity=".85"/>
-      <circle cx="176" cy="210" r="2.6" fill="${p.trim}" opacity=".75"/>
-      <circle cx="82" cy="252" r="2.2" fill="${p.trim}" opacity=".65"/>
-      <circle cx="164" cy="264" r="3" fill="${p.trim}" opacity=".7"/>`;
+function hairBack(style: HairStyle, hair: string, accent: string): Rect[] {
+  const dark = shade(hair, 0.3);
+  switch (style) {
+    case "twin":
+      return [
+        px(7, 8, 18, 15, dark),
+        px(3, 13, 4, 10, dark),
+        px(2, 22, 3, 4, dark),
+        px(25, 13, 4, 10, dark),
+        px(27, 22, 3, 4, dark),
+        px(4, 14, 2, 3, accent),
+        px(26, 14, 2, 3, accent),
+      ];
+    case "long":
+      return [
+        px(6, 8, 20, 18, dark),
+        px(5, 13, 3, 19, dark),
+        px(24, 13, 3, 19, dark),
+        px(6, 31, 2, 3, dark),
+        px(24, 31, 2, 3, dark),
+      ];
+    case "buns":
+      return [
+        px(7, 8, 18, 15, dark),
+        px(7, 3, 5, 5, dark),
+        px(5, 4, 2, 3, dark),
+        px(20, 3, 5, 5, dark),
+        px(25, 4, 2, 3, dark),
+        px(8, 5, 2, 2, lighten(hair, 0.2)),
+        px(21, 5, 2, 2, lighten(hair, 0.2)),
+      ];
+    case "curly":
+      return [
+        px(6, 7, 20, 17, dark),
+        px(7, 4, 4, 4, dark),
+        px(12, 3, 4, 4, dark),
+        px(17, 3, 4, 4, dark),
+        px(22, 4, 4, 4, dark),
+        px(5, 10, 3, 4, dark),
+        px(25, 10, 3, 4, dark),
+        px(6, 20, 4, 4, dark),
+        px(23, 20, 4, 4, dark),
+      ];
+    case "spiky":
+      return [
+        px(7, 7, 18, 15, dark),
+        px(6, 4, 3, 5, dark),
+        px(10, 2, 3, 6, dark),
+        px(15, 1, 3, 7, dark),
+        px(20, 2, 3, 6, dark),
+        px(23, 4, 3, 5, dark),
+      ];
+    case "short":
+      return [px(7, 8, 18, 11, dark), px(7, 16, 2, 4, dark), px(23, 16, 2, 4, dark)];
+    case "bob":
     default:
-      return `${common}`;
+      return [
+        px(7, 8, 18, 16, dark),
+        px(6, 12, 2, 10, dark),
+        px(24, 12, 2, 10, dark),
+        px(8, 23, 16, 2, dark),
+      ];
+  }
+}
+
+function hairFront(style: HairStyle, hair: string, accent: string): Rect[] {
+  const dark = shade(hair, 0.3);
+  const shine = lighten(hair, 0.26);
+  switch (style) {
+    case "twin":
+      return [
+        px(8, 5, 16, 4, hair),
+        px(8, 9, 3, 2, hair),
+        px(12, 9, 3, 1, hair),
+        px(16, 9, 3, 2, hair),
+        px(20, 9, 3, 1, hair),
+        px(23, 9, 2, 2, hair),
+        px(7, 10, 2, 8, hair),
+        px(23, 10, 2, 8, hair),
+        px(10, 6, 5, 1, shine, 0.6),
+        px(4, 13, 4, 3, hair),
+        px(25, 13, 4, 3, hair),
+        px(5, 16, 2, 2, dark),
+        px(26, 16, 2, 2, dark),
+        px(4, 15, 2, 2, accent),
+        px(26, 15, 2, 2, accent),
+      ];
+    case "long":
+      return [
+        px(8, 5, 7, 5, hair),
+        px(17, 5, 7, 5, hair),
+        px(10, 10, 2, 7, hair),
+        px(20, 10, 2, 7, hair),
+        px(15, 6, 2, 2, dark),
+        px(9, 6, 4, 1, shine, 0.55),
+        px(19, 6, 4, 1, shine, 0.4),
+        px(6, 14, 2, 8, hair),
+        px(24, 14, 2, 8, hair),
+      ];
+    case "buns":
+      return [
+        px(8, 5, 16, 4, hair),
+        px(8, 9, 3, 2, hair),
+        px(13, 9, 3, 2, hair),
+        px(18, 9, 3, 2, hair),
+        px(23, 9, 2, 1, hair),
+        px(10, 6, 5, 1, shine, 0.55),
+        px(7, 10, 2, 6, hair),
+        px(23, 10, 2, 6, hair),
+      ];
+    case "curly":
+      return [
+        px(8, 5, 5, 3, hair),
+        px(13, 4, 4, 3, hair),
+        px(17, 4, 4, 3, hair),
+        px(21, 5, 3, 3, hair),
+        px(8, 8, 3, 2, hair),
+        px(11, 9, 3, 2, hair),
+        px(15, 8, 3, 2, hair),
+        px(19, 9, 3, 2, hair),
+        px(22, 8, 2, 2, hair),
+        px(9, 5, 4, 1, shine, 0.5),
+        px(7, 10, 2, 6, hair),
+        px(23, 10, 2, 6, hair),
+      ];
+    case "spiky":
+      return [
+        px(8, 5, 16, 3, hair),
+        px(9, 8, 2, 3, hair),
+        px(12, 8, 2, 2, hair),
+        px(15, 8, 2, 4, hair),
+        px(18, 8, 2, 2, hair),
+        px(21, 8, 2, 3, hair),
+        px(10, 5, 5, 1, shine, 0.5),
+        px(7, 10, 2, 5, hair),
+        px(23, 10, 2, 5, hair),
+        px(4, 9, 2, 3, dark),
+        px(26, 9, 2, 3, dark),
+      ];
+    case "short":
+      return [
+        px(8, 5, 16, 4, hair),
+        px(9, 9, 3, 2, hair),
+        px(13, 9, 3, 1, hair),
+        px(17, 9, 6, 1, hair),
+        px(21, 10, 3, 1, hair),
+        px(10, 6, 5, 1, shine, 0.55),
+        px(8, 10, 2, 4, hair),
+        px(23, 10, 2, 4, hair),
+      ];
+    case "bob":
+    default:
+      return [
+        px(8, 5, 16, 4, hair),
+        px(8, 9, 3, 2, hair),
+        px(12, 9, 3, 1, hair),
+        px(16, 9, 3, 2, hair),
+        px(20, 9, 3, 1, hair),
+        px(23, 9, 2, 1, hair),
+        px(10, 6, 5, 1, shine, 0.55),
+        px(7, 10, 2, 9, hair),
+        px(23, 10, 2, 9, hair),
+        px(6, 12, 1, 4, accent, 0.9),
+        px(25, 12, 1, 4, accent, 0.9),
+      ];
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* API                                                                */
+/* roupas                                                              */
 /* ------------------------------------------------------------------ */
 
+interface OutfitColors {
+  base: string;
+  shade: string;
+  trim: string;
+  accent: string;
+  skin: string;
+}
+
+function outfitParts(style: OutfitStyle, c: OutfitColors): Rect[] {
+  const parts: Rect[] = [];
+  const legs = style === "dress" || style === "robe" || style === "apron" ? c.skin : c.shade;
+  const boot = shade(c.accent, 0.55);
+
+  // pernas
+  parts.push(
+    px(12, 32, 3, 4, legs),
+    px(17, 32, 3, 4, legs),
+    px(11, 36, 5, 2, boot),
+    px(16, 36, 5, 2, boot),
+    px(11, 36, 5, 1, lighten(boot, 0.18)),
+    px(16, 36, 5, 1, lighten(boot, 0.18)),
+    px(12, 38, 3, 1, shade(boot, 0.4)),
+    px(17, 38, 3, 1, shade(boot, 0.4)),
+  );
+
+  // torso base
+  parts.push(
+    px(9, 23, 14, 2, c.base),
+    px(11, 25, 10, 8, c.base),
+    px(19, 25, 2, 8, c.shade),
+    px(11, 25, 1, 6, lighten(c.base, 0.25), 0.65),
+  );
+
+  switch (style) {
+    case "dress":
+      parts.push(
+        px(10, 30, 12, 2, c.base),
+        px(8, 32, 16, 1, c.base),
+        px(7, 33, 18, 2, c.shade),
+        px(6, 35, 20, 1, c.trim),
+        px(13, 29, 6, 1, c.trim),
+        px(15, 28, 2, 3, c.accent),
+      );
+      break;
+    case "apron":
+      parts.push(
+        px(10, 31, 12, 2, c.base),
+        px(8, 33, 16, 2, c.shade),
+        px(12, 26, 8, 8, c.trim),
+        px(13, 28, 6, 1, c.accent, 0.85),
+        px(15, 31, 2, 2, c.accent),
+        px(14, 31, 4, 1, c.accent),
+      );
+      break;
+    case "hoodie":
+      parts.push(
+        px(9, 20, 14, 4, c.shade),
+        px(11, 19, 10, 2, c.base),
+        px(12, 25, 2, 5, c.accent),
+        px(18, 25, 2, 5, c.accent),
+        px(13, 29, 6, 3, c.shade),
+        px(14, 24, 1, 3, c.trim),
+        px(17, 24, 1, 3, c.trim),
+      );
+      break;
+    case "overalls":
+      parts.push(
+        px(11, 23, 10, 3, c.trim),
+        px(11, 26, 10, 6, c.base),
+        px(12, 23, 2, 4, c.base),
+        px(18, 23, 2, 4, c.base),
+        px(12, 24, 1, 1, c.accent),
+        px(19, 24, 1, 1, c.accent),
+        px(13, 29, 6, 2, c.shade),
+        px(15, 27, 2, 2, c.accent, 0.8),
+      );
+      break;
+    case "coat":
+      parts.push(
+        px(9, 30, 3, 6, c.base),
+        px(20, 30, 3, 6, c.base),
+        px(9, 35, 14, 1, c.shade),
+        px(11, 23, 4, 3, c.trim),
+        px(17, 23, 4, 3, c.trim),
+        px(15, 24, 2, 2, c.accent),
+        px(15, 27, 1, 1, c.trim),
+        px(15, 30, 1, 1, c.trim),
+        px(15, 33, 1, 1, c.trim),
+      );
+      break;
+    case "sailor":
+      parts.push(
+        px(9, 23, 14, 3, c.trim),
+        px(12, 26, 8, 2, c.base),
+        px(15, 26, 2, 2, c.accent),
+        px(13, 30, 6, 1, c.base),
+        px(10, 33, 4, 1, c.trim),
+        px(18, 33, 4, 1, c.trim),
+        px(11, 31, 1, 2, c.trim),
+        px(20, 31, 1, 2, c.trim),
+      );
+      break;
+    case "robe":
+      parts.push(
+        px(10, 30, 12, 2, c.base),
+        px(8, 32, 16, 2, c.shade),
+        px(7, 34, 18, 1, c.trim),
+        px(15, 25, 1, 6, c.trim),
+        px(14, 27, 3, 1, c.accent),
+        px(12, 29, 1, 1, c.accent),
+        px(19, 30, 1, 1, c.accent),
+      );
+      break;
+    case "pajama":
+    default:
+      parts.push(
+        px(9, 23, 14, 2, c.trim),
+        px(12, 25, 8, 2, c.base),
+        px(12, 31, 3, 4, c.shade),
+        px(17, 31, 3, 4, c.shade),
+        px(15, 26, 2, 2, c.accent),
+        px(20, 28, 2, 1, c.accent, 0.8),
+      );
+      break;
+  }
+
+  return parts;
+}
+
+/* ------------------------------------------------------------------ */
+/* acessórios e props                                                  */
+/* ------------------------------------------------------------------ */
+
+function accessoryParts(id: AccessoryId, trim: string, accent: string): Rect[] {
+  switch (id) {
+    case "flower":
+      return [
+        px(23, 6, 2, 2, "#ff8fbd"),
+        px(22, 7, 1, 1, "#ffd1e6"),
+        px(25, 7, 1, 1, "#ffd1e6"),
+        px(24, 5, 1, 1, "#ffe6a3"),
+        px(23, 8, 1, 1, "#ffe6a3"),
+        px(24, 8, 1, 1, "#ff6fa5"),
+      ];
+    case "bow":
+      return [
+        px(21, 6, 2, 2, "#ff7ab6"),
+        px(24, 6, 2, 2, "#ff7ab6"),
+        px(23, 7, 1, 1, "#ffd1e6"),
+        px(21, 8, 1, 1, "#ffb0d2"),
+        px(25, 8, 1, 1, "#ffb0d2"),
+      ];
+    case "cap":
+      return [
+        px(9, 4, 14, 4, trim),
+        px(8, 7, 17, 2, shade(trim, 0.2)),
+        px(20, 5, 3, 1, accent),
+        px(15, 3, 2, 1, lighten(trim, 0.3)),
+      ];
+    case "bucket":
+      return [
+        px(9, 3, 14, 4, trim),
+        px(7, 7, 18, 2, shade(trim, 0.15)),
+        px(9, 6, 14, 1, accent),
+      ];
+    case "crown":
+      return [
+        px(10, 2, 12, 2, "#ffd166"),
+        px(10, 0, 2, 2, "#ffd166"),
+        px(15, 0, 2, 3, "#ffd166"),
+        px(20, 0, 2, 2, "#ffd166"),
+        px(15, 2, 2, 1, "#ff6fa5"),
+        px(11, 2, 1, 1, "#fff4c2"),
+        px(21, 2, 1, 1, "#fff4c2"),
+      ];
+    case "halo":
+      return [
+        px(11, 1, 10, 1, "#ffe08a"),
+        px(9, 2, 2, 1, "#ffe08a"),
+        px(21, 2, 2, 1, "#ffe08a"),
+        px(13, 0, 6, 1, "#fff4c2", 0.7),
+      ];
+    case "cat":
+      return [
+        px(8, 3, 3, 4, "#3b2a33"),
+        px(9, 4, 1, 2, "#ffb0d2"),
+        px(21, 3, 3, 4, "#3b2a33"),
+        px(22, 4, 1, 2, "#ffb0d2"),
+      ];
+    case "bunny":
+      return [
+        px(9, 0, 3, 7, "#fff5fb"),
+        px(10, 1, 1, 5, "#ffb0d2"),
+        px(20, 0, 3, 7, "#fff5fb"),
+        px(21, 1, 1, 5, "#ffb0d2"),
+      ];
+    case "headphones":
+      return [
+        px(8, 2, 16, 2, trim),
+        px(6, 11, 3, 5, trim),
+        px(23, 11, 3, 5, trim),
+        px(7, 12, 1, 3, accent),
+        px(24, 12, 1, 3, accent),
+        px(6, 4, 2, 2, trim),
+        px(24, 4, 2, 2, trim),
+      ];
+    case "horn":
+      return [
+        px(15, 1, 2, 3, "#fff2b0"),
+        px(16, 0, 1, 2, "#fff2b0"),
+        px(15, 2, 2, 1, "#ffb0d2"),
+        px(15, 0, 1, 1, "#ffffff"),
+      ];
+    case "sprout":
+      return [
+        px(15, 2, 2, 3, "#4ade80"),
+        px(12, 2, 3, 2, "#86efac"),
+        px(17, 2, 3, 2, "#86efac"),
+        px(13, 1, 1, 1, "#c6f6d5"),
+      ];
+    case "beanie":
+      return [
+        px(8, 3, 16, 5, accent),
+        px(8, 7, 16, 2, shade(accent, 0.22)),
+        px(9, 7, 2, 2, trim),
+        px(13, 7, 2, 2, trim),
+        px(17, 7, 2, 2, trim),
+        px(21, 7, 2, 2, trim),
+        px(14, 0, 2, 2, trim),
+      ];
+    case "antenna":
+      return [
+        px(11, 3, 1, 4, "#4a3d5c"),
+        px(10, 1, 2, 2, "#ffd166"),
+        px(20, 3, 1, 4, "#4a3d5c"),
+        px(19, 1, 2, 2, "#ff8fbd"),
+      ];
+    case "none":
+    default:
+      return [];
+  }
+}
+
+function propParts(id: PropId, trim: string, accent: string): Rect[] {
+  switch (id) {
+    case "rod": {
+      const parts: Rect[] = [];
+      for (let i = 0; i < 8; i++) {
+        parts.push(px(23 + i, 29 - i * 1.6, 1, 2, i % 3 === 0 ? "#a97f5c" : "#c9a27e"));
+      }
+      parts.push(px(30, 15, 1, 5, "#f4f1ff", 0.55));
+      parts.push(px(30, 20, 2, 1, "#ff7ab6"));
+      return parts;
+    }
+    case "net":
+      return [
+        px(23, 29, 1, 2, "#a97f5c"),
+        px(24, 27, 1, 3, "#a97f5c"),
+        px(25, 25, 1, 3, "#a97f5c"),
+        px(26, 23, 1, 3, "#a97f5c"),
+        px(27, 21, 1, 3, "#a97f5c"),
+        px(27, 18, 4, 1, accent),
+        px(28, 17, 3, 1, accent),
+        px(29, 18, 1, 3, accent, 0.7),
+        px(27, 19, 4, 1, accent, 0.7),
+        px(28, 20, 1, 2, "#f4f1ff", 0.6),
+      ];
+    case "bucket":
+      return [
+        px(25, 29, 5, 5, shade(trim, 0.2)),
+        px(25, 29, 5, 1, trim),
+        px(26, 31, 3, 1, shade(trim, 0.4)),
+        px(26, 27, 1, 2, "#c9a27e"),
+        px(28, 27, 1, 2, "#c9a27e"),
+        px(26, 26, 3, 1, "#c9a27e"),
+      ];
+    case "wand":
+      return [
+        px(23, 29, 1, 5, "#f4f1ff"),
+        px(23, 26, 3, 1, "#ffd166"),
+        px(24, 25, 1, 3, "#ffd166"),
+        px(22, 27, 1, 1, "#ffe6a3"),
+        px(26, 27, 1, 1, "#ffe6a3"),
+        px(24, 24, 1, 1, "#ffffff"),
+      ];
+    case "icecream":
+      return [
+        px(24, 30, 3, 4, "#e6b98a"),
+        px(25, 30, 1, 3, "#c9976a"),
+        px(23, 27, 5, 3, "#ffb7d5"),
+        px(24, 26, 3, 2, "#fff1f8"),
+        px(25, 25, 1, 1, "#ff5f8f"),
+      ];
+    case "lantern":
+      return [
+        px(25, 28, 4, 1, "#a97f5c"),
+        px(25, 29, 4, 4, "#ffe6a3"),
+        px(26, 30, 2, 2, "#fff8e7"),
+        px(24, 27, 6, 1, "#a97f5c"),
+        px(27, 33, 1, 1, "#ffe6a3", 0.6),
+      ];
+    case "fish":
+      return [
+        px(23, 28, 5, 3, "#7dd3fc"),
+        px(28, 27, 2, 5, "#38bdf8"),
+        px(24, 28, 2, 1, "#c7f3ff"),
+        px(23, 29, 1, 1, "#0a0812"),
+        px(26, 30, 1, 1, "#0ea5e9"),
+      ];
+    case "pot":
+      return [
+        px(24, 30, 4, 4, "#c9805c"),
+        px(23, 29, 6, 1, "#e6a07c"),
+        px(25, 27, 2, 1, "#4ade80"),
+        px(24, 25, 2, 2, "#86efac"),
+        px(26, 26, 2, 2, "#ff8fbd"),
+      ];
+    case "star":
+    default:
+      return [
+        px(26, 25, 2, 2, "#ffd166"),
+        px(25, 26, 4, 1, "#ffd166"),
+        px(26, 27, 2, 2, "#ffd166"),
+        px(27, 24, 1, 1, "#fff4c2"),
+        px(23, 29, 1, 5, "#f4f1ff", 0.8),
+      ];
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* efeitos                                                             */
+/* ------------------------------------------------------------------ */
+
+function fxParts(fx: FxId, color: string): Rect[] {
+  const heart = (x: number, y: number): Rect[] => [
+    px(x, y, 1, 1, color),
+    px(x + 1, y, 1, 1, color),
+    px(x + 3, y, 1, 1, color),
+    px(x + 4, y, 1, 1, color),
+    px(x, y + 1, 5, 1, color),
+    px(x + 1, y + 2, 3, 1, color),
+    px(x + 2, y + 3, 1, 1, color),
+  ];
+  const star = (x: number, y: number, c = color): Rect[] => [
+    px(x + 1, y, 1, 3, c),
+    px(x, y + 1, 3, 1, c),
+    px(x + 1, y + 1, 1, 1, "#ffffff"),
+  ];
+  const note = (x: number, y: number): Rect[] => [
+    px(x, y, 1, 3, color),
+    px(x + 1, y, 2, 1, color),
+    px(x + 2, y + 1, 1, 2, color),
+    px(x - 1, y + 3, 3, 2, color),
+  ];
+
+  switch (fx) {
+    case "hearts":
+      return [...heart(2, 12), ...heart(27, 22), ...heart(4, 30), ...heart(26, 5)];
+    case "stars":
+      return [
+        ...star(2, 8),
+        ...star(27, 12, "#ffe6a3"),
+        ...star(3, 24),
+        ...star(28, 28, "#ffffff"),
+        ...star(24, 1, "#ffd166"),
+      ];
+    case "sparkle":
+      return [
+        ...star(2, 10),
+        ...star(28, 18, "#ffe6a3"),
+        ...star(4, 26),
+        px(29, 4, 1, 1, "#ffffff"),
+        px(1, 18, 1, 1, "#ffffff"),
+      ];
+    case "bubbles":
+      return [
+        px(2, 12, 2, 2, color, 0.6),
+        px(3, 11, 1, 1, "#ffffff", 0.7),
+        px(28, 8, 2, 2, color, 0.5),
+        px(29, 7, 1, 1, "#ffffff", 0.6),
+        px(5, 28, 3, 3, color, 0.45),
+        px(26, 26, 2, 2, color, 0.55),
+      ];
+    case "leaves":
+      return [
+        px(2, 14, 3, 2, color),
+        px(4, 13, 1, 1, "#d9f99d"),
+        px(27, 20, 2, 3, color),
+        px(26, 26, 3, 2, color),
+        px(1, 25, 2, 2, color),
+      ];
+    case "fire":
+      return [
+        px(2, 26, 2, 3, color),
+        px(3, 24, 1, 2, "#ffd166"),
+        px(28, 24, 2, 3, color),
+        px(29, 22, 1, 2, "#ffe6a3"),
+        px(6, 8, 1, 2, color, 0.8),
+      ];
+    case "notes":
+      return [...note(2, 12), ...note(28, 20), ...note(5, 28)];
+    case "confetti":
+      return [
+        px(2, 10, 1, 1, "#ffd166"),
+        px(4, 14, 1, 1, "#ff8fbd"),
+        px(1, 20, 1, 1, "#7dd3fc"),
+        px(28, 8, 1, 1, "#c4b5fd"),
+        px(26, 14, 1, 1, "#86efac"),
+        px(29, 24, 1, 1, "#ffe6a3"),
+        px(3, 30, 1, 1, "#ff9ecb"),
+        px(25, 30, 1, 1, "#7dd3fc"),
+      ];
+    case "snow":
+      return [
+        px(2, 10, 1, 1, "#ffffff"),
+        px(5, 18, 1, 1, "#dbeafe"),
+        px(1, 26, 1, 1, "#ffffff"),
+        px(28, 9, 1, 1, "#ffffff"),
+        px(26, 20, 1, 1, "#dbeafe"),
+        px(29, 29, 1, 1, "#ffffff"),
+      ];
+    case "rainbow":
+      return [
+        px(1, 12, 1, 3, "#ff8fbd"),
+        px(2, 10, 1, 2, "#ffd166"),
+        px(3, 9, 1, 1, "#86efac"),
+        px(28, 12, 1, 3, "#7dd3fc"),
+        px(29, 14, 1, 2, "#c4b5fd"),
+        px(27, 10, 1, 1, "#ffe6a3"),
+      ];
+    case "none":
+    default:
+      return [];
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* montagem                                                            */
+/* ------------------------------------------------------------------ */
+
+const HEAD_ROWS: Rect[] = [
+  px(11, 6, 10, 1, "@skin"),
+  px(9, 7, 14, 1, "@skin"),
+  px(8, 8, 16, 12, "@skin"),
+  px(9, 20, 14, 1, "@skin"),
+  px(10, 21, 12, 1, "@skin"),
+  px(12, 22, 8, 1, "@skin"),
+];
+
 export interface CharacterArtOptions {
-  /** area visível; "full" = corpo inteiro, "bust" = retrato para avatar */
+  /** "full" mostra o corpo inteiro; "bust" recorta o rosto para avatares. */
   frame?: "full" | "bust";
-  /** tamanho de renderização do SVG, para nitidez no canvas */
+  /** multiplica o tamanho do SVG (a grade continua nítida). */
   scale?: number;
 }
 
@@ -559,39 +1052,99 @@ export function characterArt(
   skinId?: string | null,
   options: CharacterArtOptions = {},
 ): string {
-  const character = getCharacter(characterId);
-  const skin = getSkin(skinId);
-  const p = paletteFor(character, skin);
-  const uid = p.uidPl;
-
-  const body =
-    character.id === "ronan"
-      ? ronan(p)
-      : character.id === "amy"
-        ? amy(p)
-        : character.id === "dio"
-          ? dio(p)
-          : lira(p);
+  const look = CHARACTER_LOOKS[characterId ?? ""] ?? FALLBACK_LOOK;
+  const style = SKIN_STYLES[skinId ?? ""] ?? FALLBACK_SKIN;
 
   const frame = options.frame ?? "full";
-  const viewBox = frame === "bust" ? "60 42 120 118" : "0 0 240 340";
-  const ratio = frame === "bust" ? 120 / 118 : 340 / 240;
-  const width = frame === "bust" ? 360 : 480;
-  const height = Math.round(width * ratio);
   const scale = options.scale ?? 1;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}" preserveAspectRatio="xMidYMid meet">
-  ${defs(p, uid)}
-  ${shadow()}
-  ${skinFx(character.id, p, skin)}
-  ${body}
-  </svg>`;
+  const skin = look.skin;
+  const skinShade = shade(skin, 0.18);
+  const skinLight = lighten(skin, 0.22);
+
+  const hair = style.hair ?? look.hairColor;
+  const hairShade = shade(hair, 0.3);
+  const outfit = style.outfit ?? look.outfitColor;
+  const outfitShade = shade(outfit, 0.24);
+  const trim = style.trim ?? look.trimColor;
+  const accent = mix(style.aura, outfit, 0.35);
+
+  const parts: Rect[] = [];
+  parts.push(px(10, 38, 12, 1, "#000000", 0.32));
+  parts.push(px(12, 37, 8, 1, "#000000", 0.2));
+
+  parts.push(...hairBack(look.hair, hair, accent));
+  parts.push(...outfitParts(look.outfit, { base: outfit, shade: outfitShade, trim, accent, skin }));
+
+  // braços
+  const sleeve = look.outfit === "robe" ? lighten(outfit, 0.1) : outfit;
+  parts.push(
+    px(8, 24, 3, 6, sleeve),
+    px(21, 24, 3, 6, sleeve),
+    px(9, 24, 1, 4, lighten(sleeve, 0.22), 0.6),
+    px(21, 30, 2, 2, skin),
+    px(8, 30, 2, 2, skin),
+    px(8, 24, 1, 1, outfitShade),
+    px(23, 24, 1, 1, outfitShade),
+  );
+
+  // pescoço e cabeça
+  parts.push(px(15, 22, 2, 2, skinShade));
+  for (const row of HEAD_ROWS) {
+    const [x, y, w, h, color] = row;
+    parts.push(px(x, y, w, h, color === "@skin" ? skin : color));
+  }
+  parts.push(
+    px(7, 13, 2, 4, skin),
+    px(23, 13, 2, 4, skin),
+    px(7, 14, 1, 2, skinShade),
+    px(24, 14, 1, 2, skinShade),
+    px(20, 9, 4, 11, skinShade, 0.35),
+    px(9, 9, 2, 3, skinLight, 0.45),
+    px(12, 21, 8, 1, skinShade, 0.4),
+  );
+
+  // rosto
+  parts.push(
+    px(11, 14, 3, 4, "#2b1d3a"),
+    px(18, 14, 3, 4, "#2b1d3a"),
+    px(12, 16, 2, 2, accent),
+    px(19, 16, 2, 2, accent),
+    px(11, 14, 1, 1, "#ffffff"),
+    px(18, 14, 1, 1, "#ffffff"),
+    px(11, 13, 3, 1, hairShade),
+    px(18, 13, 3, 1, hairShade),
+    px(9, 18, 2, 1, "#ff9ec4", 0.55),
+    px(21, 18, 2, 1, "#ff9ec4", 0.55),
+    px(16, 17, 1, 1, skinShade),
+    px(14, 19, 1, 1, "#8a4a5f"),
+    px(15, 20, 2, 1, "#8a4a5f"),
+    px(17, 19, 1, 1, "#8a4a5f"),
+  );
+
+  parts.push(...hairFront(look.hair, hair, accent));
+  parts.push(...accessoryParts(style.accessory, trim, accent));
+  parts.push(...propParts(style.prop ?? look.prop, trim, accent));
+  parts.push(...fxParts(style.fx, style.aura));
+
+  if (frame === "bust") {
+    const visible = parts.filter(([x, y, w, h]) => y < 25 && y + h > 0 && x < 27 && x + w > 5);
+    const width = 22 * 10 * scale;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 0 22 22" width="${width}" height="${width}" shape-rendering="crispEdges" style="image-rendering:pixelated">${toPaths(visible)}</svg>`;
+  }
+
+  const content = toPaths(parts);
+
+  const width = 32 * 10 * scale;
+  const height = 40 * 10 * scale;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40" width="${width}" height="${height}" shape-rendering="crispEdges" style="image-rendering:pixelated">${content}</svg>`;
 }
 
 export function characterArtDataUri(
   characterId?: string | null,
   skinId?: string | null,
   options: CharacterArtOptions = {},
-) {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(characterArt(characterId, skinId, options))}`;
+): string {
+  const svg = characterArt(characterId, skinId, options);
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

@@ -53,19 +53,19 @@ export function Modal({
       <button
         aria-label="Fechar"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-[#04100f]/80 backdrop-blur-[3px]"
+        className="absolute inset-0 cursor-default bg-[#040309]/80 backdrop-blur-sm"
       />
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          "panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none sm:rounded-[10px]",
+          "panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl rounded-b-none sm:rounded-2xl",
           sizes[size],
         )}
       >
         <header className="panel-head shrink-0 px-4 py-3">
           <div className="min-w-0">
-            <p className="eyebrow text-gold-200/80">{eyebrow ?? "Fishy"}</p>
+            <p className="eyebrow text-water-200/80">{eyebrow ?? "Fishy"}</p>
             <h2 className="truncate font-display text-lg leading-tight text-cream">{title}</h2>
           </div>
           <button onClick={onClose} className="pixel-btn pixel-btn-ghost pixel-btn-sm" aria-label="Fechar modal">
@@ -74,7 +74,7 @@ export function Modal({
         </header>
         <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4">{children}</div>
         {footer && (
-          <footer className="shrink-0 border-t-[3px] border-ink/15 bg-sand-200/45 px-4 py-3">{footer}</footer>
+          <footer className="shrink-0 border-t border-white/10 bg-white/[0.02] px-4 py-3">{footer}</footer>
         )}
       </div>
     </div>,

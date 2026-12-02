@@ -49,6 +49,7 @@ export async function GET() {
         id: c.id,
         nome: c.nome,
         titulo: c.titulo,
+        vibe: c.vibe,
         descricao: c.descricao,
         resumo: c.resumo,
         tradeoff: c.tradeoff,

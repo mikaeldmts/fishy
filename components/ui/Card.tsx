@@ -37,14 +37,14 @@ export function Card({
               <span
                 className={cn(
                   "grid h-8 w-8 shrink-0 place-items-center rounded-md border-2",
-                  dark ? "border-black/60 bg-black/30 text-gold-300" : "border-ink/70 bg-black/20 text-gold-300",
+                  "border-white/15 bg-water-500/10 text-water-200",
                 )}
               >
                 {icon}
               </span>
             )}
             <div className="min-w-0">
-              {eyebrow && <p className="eyebrow mb-0.5 text-gold-200/80">{eyebrow}</p>}
+              {eyebrow && <p className="eyebrow mb-0.5 text-water-200/70">{eyebrow}</p>}
               {title && (
                 <h2 className={cn("truncate font-display text-[15px] leading-tight", dark ? "text-cream" : "text-cream")}>
                   {title}
@@ -64,8 +64,8 @@ export function Card({
       {footer && (
         <footer
           className={cn(
-            "border-t-[3px] px-3.5 py-2.5",
-            dark ? "border-black/60 bg-black/25" : "border-ink/15 bg-sand-200/45",
+            "border-t px-3.5 py-2.5",
+            dark ? "border-white/10 bg-black/25" : "border-white/10 bg-white/[0.02]",
           )}
         >
           {footer}

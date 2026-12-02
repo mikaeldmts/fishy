@@ -12,7 +12,7 @@ export function StatCard({
   tone?: "light" | "gold" | "water" | "coral" | "rune" | "leaf";
 }) {
   const tones = {
-    light: "border-ink/20 bg-cream",
+    light: "border-white/10 bg-white/[0.03]",
     gold: "border-gold-500/50 bg-gold-300/25",
     water: "border-water-500/50 bg-water-200/40",
     coral: "border-coral-500/50 bg-coral-400/20",

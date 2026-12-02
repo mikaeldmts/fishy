@@ -42,8 +42,8 @@ export default async function CollectivePage() {
     );
   }
 
-  const details = await lakeDetails(openLake.id);
-  const [inventory, sessions] = await Promise.all([
+  const [details, inventory, sessions] = await Promise.all([
+    lakeDetails(openLake.id),
     db.inventory.findMany({
       where: { userId: user.id, quantidade: { gt: 0 } },
       include: { item: true },

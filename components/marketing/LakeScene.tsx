@@ -18,9 +18,9 @@ export function LakeScene({
 }) {
   const noite = variant === "noite";
   const coletivo = variant === "coletivo";
-  const skyTop = noite ? "#0a1a22" : "#1f7188";
-  const skyBottom = noite ? "#1a5668" : "#45b8cd";
-  const water = noite ? "#1a5668" : "#2b93ab";
+  const skyTop = noite ? "#120d24" : "#1a1330";
+  const skyBottom = noite ? "#4a3a6b" : "#6d4a7c";
+  const water = noite ? "#2b2a5e" : "#1d5f6b";
 
   return (
     <svg
@@ -37,7 +37,7 @@ export function LakeScene({
         </linearGradient>
         <linearGradient id="fishy-water" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={water} />
-          <stop offset="100%" stopColor="#102a36" />
+          <stop offset="100%" stopColor="#0a0812" />
         </linearGradient>
       </defs>
 
@@ -68,8 +68,15 @@ export function LakeScene({
       {noite && <circle cx="540" cy="54" r="22" fill="#ffe08a" opacity="0.95" />}
 
       {/* morros */}
-      <path d="M0 132 L64 100 L128 128 L192 92 L256 130 L320 104 L384 132 L448 98 L512 128 L576 106 L640 132 L640 168 L0 168 Z" fill="#1a5668" />
-      <path d="M0 150 L72 124 L144 152 L216 126 L288 154 L360 128 L432 156 L504 130 L576 156 L640 136 L640 180 L0 180 Z" fill="#1f7188" opacity="0.85" />
+      <path d="M0 132 L64 100 L128 128 L192 92 L256 130 L320 104 L384 132 L448 98 L512 128 L576 106 L640 132 L640 168 L0 168 Z" fill={noite ? "#2a2144" : "#1a5668"} />
+      <path d="M0 150 L72 124 L144 152 L216 126 L288 154 L360 128 L432 156 L504 130 L576 156 L640 136 L640 180 L0 180 Z" fill={noite ? "#3a2f5c" : "#1f7188"} opacity="0.85" />
+      {noite && (
+        <g opacity="0.22">
+          <rect x="40" y="26" width="560" height="22" fill="#8b5cf6" />
+          <rect x="120" y="18" width="420" height="18" fill="#f0abfc" />
+          <rect x="220" y="34" width="300" height="14" fill="#38bdf8" />
+        </g>
+      )}
 
       {/* casa / deck */}
       <g>

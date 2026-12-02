@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
 import { HUD } from "@/components/game/HUD";
+import { PageTransition } from "@/components/game/PageTransition";
 import { BrandMark } from "@/components/ui/icons";
 import { xpForNextLevel } from "@/lib/fishing";
 
@@ -12,9 +13,9 @@ export default async function GameLayout({ children }: { children: React.ReactNo
   if (!user) {
     return (
       <div className="game-shell flex min-h-screen flex-col">
-        <header className="relative z-20 border-b-[3px] border-black/70 bg-[linear-gradient(180deg,#153b48,#0b222c)]">
+        <header className="relative z-20 border-b border-white/10 bg-[#07060d]/75 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 font-display text-lg text-cream">
+            <Link href="/" className="flex items-center gap-2 font-display text-lg font-extrabold tracking-[0.16em] text-cream">
               <BrandMark size={34} /> FISHY
             </Link>
             <div className="flex items-center gap-2">
@@ -48,7 +49,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
         skinId={user.skinId}
       />
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8 sm:pt-6">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );

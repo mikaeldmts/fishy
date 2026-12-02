@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const toneStyles = {
-  neutral: "border-ink/40 bg-[#fdf8ec] text-ink/65",
-  water: "border-water-600/55 bg-water-100/80 text-water-700",
-  gold: "border-gold-500/80 bg-gold-300/70 text-gold-600",
-  coral: "border-coral-500/70 bg-coral-400/35 text-coral-600",
-  leaf: "border-leaf-500/70 bg-leaf-300/50 text-leaf-600",
-  rune: "border-rune-500/70 bg-rune-300/50 text-rune-600",
-  dark: "border-ink bg-ink text-cream",
+  neutral: "border-white/15 bg-white/[0.06] text-ink/70",
+  water: "border-water-400/40 bg-water-500/15 text-water-200",
+  gold: "border-gold-400/40 bg-gold-400/12 text-gold-300",
+  coral: "border-coral-400/40 bg-coral-400/12 text-coral-300",
+  leaf: "border-leaf-400/40 bg-leaf-400/12 text-leaf-300",
+  rune: "border-rune-400/40 bg-rune-400/15 text-rune-300",
+  dark: "border-white/20 bg-white/10 text-ink",
 } as const;
 
 export function Badge({

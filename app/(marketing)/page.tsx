@@ -4,6 +4,7 @@ import { LakeScene } from "@/components/marketing/LakeScene";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { CHARACTER_LIST } from "@/lib/characters";
+import { characterArt } from "@/lib/characterArt";
 import { getRankings } from "@/lib/ranking";
 import { formatNumber } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ export default async function LandingPage() {
       <Hero signedIn={false} />
 
       {/* faixa de valores */}
-      <section className="border-b-[3px] border-ink/15 bg-sand-200/60">
+      <section className="border-b border-white/10 bg-white/[0.02]">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           {[
             { titulo: "Idle de verdade", texto: "Fecha o jogo. A rede continua na água por até 12h." },
@@ -47,7 +48,10 @@ export default async function LandingPage() {
             { titulo: "Economia viva", texto: "Preço por oferta e demanda, recalculado a cada hora." },
             { titulo: "Nada de pay-to-win", texto: "Skins são só estética. Pérola não se compra com dinheiro." },
           ].map((item) => (
-            <div key={item.titulo} className="rounded-pixel border-2 border-ink/15 bg-cream/80 px-4 py-3">
+            <div
+              key={item.titulo}
+              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-water-400/30"
+            >
               <h3 className="font-display text-sm uppercase tracking-wide">{item.titulo}</h3>
               <p className="mt-1 text-sm text-ink/70">{item.texto}</p>
             </div>
@@ -84,16 +88,16 @@ export default async function LandingPage() {
               <Badge tone="gold">Por dentro do jogo</Badge>
               <h2 className="mt-3 text-3xl text-cream sm:text-4xl">Seu canto, o coletivo e a loja</h2>
             </div>
-            <p className="max-w-sm text-sm text-water-100/70">
+            <p className="max-w-sm text-sm text-water-100/60">
               Pixel art aconchegante desenhada em SVG e Phaser — sem depender de assets externos.
             </p>
           </div>
 
           <div className="grid gap-5 lg:grid-cols-3">
             {[
-              { titulo: "Meu Lago", legenda: "Casa, deck, personagem e vara na água.", variant: "lago" as const },
-              { titulo: "Lago Coletivo", legenda: "Até 50 fantasmas pescando lado a lado.", variant: "coletivo" as const },
-              { titulo: "Noite no lago", legenda: "Biomas, skins e partículas lendárias.", variant: "noite" as const },
+              { titulo: "Meu Lago", legenda: "Casa, deck, avatar e vara na água.", variant: "lago" as const },
+              { titulo: "Lago Coletivo", legenda: "Até 50 pescadores com nick, nível e skin.", variant: "coletivo" as const },
+              { titulo: "Noite no lago", legenda: "Biomas, skins fofas e partículas lendárias.", variant: "noite" as const },
             ].map((item) => (
               <figure key={item.titulo} className="overflow-hidden rounded-pixel border-[3px] border-ink bg-night shadow-pixel">
                 <div className="flex items-center justify-between border-b-2 border-ink/60 px-3 py-2">
@@ -112,7 +116,7 @@ export default async function LandingPage() {
             <div>
               <h3 className="font-display text-sm uppercase tracking-widest text-gold-300">Loja</h3>
               <p className="mt-1 text-sm text-water-100/70">
-                Varas mais rápidas, iscas temporárias, decorações e skins. Nenhuma vantagem definitiva.
+                Varas mais rápidas, iscas temporárias, decorações e 27 skins. Nenhuma vantagem definitiva.
               </p>
             </div>
             <div>
@@ -136,10 +140,10 @@ export default async function LandingPage() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <Badge tone="coral">Elenco</Badge>
-            <h2 className="mt-3 text-3xl sm:text-4xl">Quatro jeitos de pescar, nenhum melhor</h2>
+            <h2 className="mt-3 text-3xl sm:text-4xl">Oito avatares fofos, nenhum melhor</h2>
           </div>
           <p className="max-w-sm text-sm text-ink/65">
-            Todos desbloqueáveis com Conchas do jogo. Personagens mudam a mesa de loot, nunca o poder bruto.
+            Todos desbloqueáveis com Conchas do jogo. Cada avatar muda a mesa de loot — e combina com as 27 skins equipáveis.
           </p>
         </div>
 
@@ -147,16 +151,19 @@ export default async function LandingPage() {
           {CHARACTER_LIST.map((character) => (
             <article key={character.id} className="pixel-panel flex flex-col overflow-hidden">
               <div
-                className="flex h-28 items-end justify-center border-b-[3px] border-ink/20"
-                style={{ background: `linear-gradient(160deg, ${character.cor}33, ${character.corSecundaria}55)` }}
+                className="relative flex h-36 items-end justify-center overflow-hidden border-b border-white/10"
+                style={{ background: `linear-gradient(160deg, ${character.cor}33, ${character.corSecundaria}22)` }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/sprites/avatar.svg"
-                  alt=""
-                  className="image-pixel h-20 w-20 animate-bob"
-                  style={{ filter: `hue-rotate(${character.id === "ronan" ? "260deg" : character.id === "amy" ? "330deg" : character.id === "dio" ? "180deg" : "0deg"})` }}
+                <div
+                  className="h-32 w-32 translate-y-1 [&>svg]:h-full [&>svg]:w-full"
+                  style={{ imageRendering: "pixelated" }}
+                  dangerouslySetInnerHTML={{
+                    __html: characterArt(character.id, "clasico", { frame: "full" }),
+                  }}
                 />
+                <span className="absolute right-3 top-3">
+                  <Badge tone="neutral">{character.vibe}</Badge>
+                </span>
               </div>
               <div className="flex flex-1 flex-col gap-2 p-4">
                 <div>
@@ -175,7 +182,7 @@ export default async function LandingPage() {
       </section>
 
       {/* anti pay-to-win */}
-      <section className="border-y-[3px] border-ink/15 bg-sand-200/70">
+      <section className="border-y border-white/10 bg-white/[0.02]">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-2">
           <div>
             <Badge tone="leaf">Regra de ouro</Badge>
@@ -237,7 +244,7 @@ export default async function LandingPage() {
             </div>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="bg-sand-200/70 font-display text-[11px] uppercase tracking-widest text-ink/60">
+              <thead className="bg-white/[0.03] font-display text-[11px] uppercase tracking-widest text-ink/50">
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Pescador</th>
@@ -267,7 +274,7 @@ export default async function LandingPage() {
       </section>
 
       {/* CTA final */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-water-700 to-deep py-16 text-cream">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#1b1330] via-[#0d0a1a] to-[#050409] py-16 text-cream">
         <div className="water-strip absolute inset-x-0 top-0 h-3 opacity-70" aria-hidden />
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
           <h2 className="text-3xl text-cream sm:text-4xl">A rede está na água. Só falta você.</h2>

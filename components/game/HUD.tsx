@@ -54,12 +54,11 @@ function ResourcePill({
     <span
       title={label}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border-2 px-2 py-1 font-display text-xs leading-none",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-display text-xs leading-none",
         tone === "gold"
-          ? "border-gold-500/70 bg-gold-300/12 text-gold-300"
-          : "border-rune-400/60 bg-rune-300/12 text-rune-300",
+          ? "border-gold-400/35 bg-gold-400/10 text-gold-300"
+          : "border-rune-400/35 bg-rune-400/10 text-rune-300",
       )}
-      style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,.12)" }}
     >
       <Icon size={13} />
       {formatCompact(value)}
@@ -87,32 +86,39 @@ export function HUD({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b-[3px] border-black/70 bg-[linear-gradient(180deg,#153b48,#0b222c)] shadow-[0_6px_0_-2px_rgba(0,0,0,.35)]">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07060d]/75 backdrop-blur-xl">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-water-400/60 to-transparent"
+          aria-hidden
+        />
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-5">
-          <Link href="/lake" className="flex items-center gap-2" aria-label="Ir para o meu lago">
-            <BrandMark size={36} />
+          <Link href="/lake" className="flex items-center gap-2.5" aria-label="Ir para o meu lago">
+            <BrandMark size={34} />
             <span className="hidden flex-col leading-none sm:flex">
-              <span className="font-display text-lg tracking-[0.16em] text-cream">FISHY</span>
-              <span className="text-[8px] uppercase tracking-[0.3em] text-water-100/65">lago idle</span>
+              <span className="font-display text-[17px] font-extrabold tracking-[0.18em] text-ink">FISHY</span>
+              <span className="mt-0.5 text-[8px] uppercase tracking-[0.32em] text-water-300/60">lago idle</span>
             </span>
           </Link>
 
-          <div className="hidden items-center gap-2 rounded-lg border-2 border-black/50 bg-black/25 py-1 pl-1 pr-2.5 md:flex">
-            <Avatar characterId={characterId} skinId={skinId} size={34} />
+          <div className="hidden items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 md:flex">
+            <Avatar characterId={characterId} skinId={skinId} size={36} />
             <div className="min-w-[7.5rem]">
               <div className="flex items-center gap-1.5">
-                <span className="max-w-[6.5rem] truncate font-display text-[11px] uppercase tracking-[0.14em] text-cream/90">
+                <span className="max-w-[6.5rem] truncate font-display text-[12px] font-bold tracking-wide text-ink/90">
                   {nick}
                 </span>
-                <span className="level-badge" title={`Nível ${level}`}>
+                <span className="level-badge h-5 min-w-[1.25rem] text-[10px]" title={`Nível ${level}`}>
                   {level}
                 </span>
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <div className="meter h-1.5 flex-1" title={`${xpFalta} XP para o nível ${level + 1}`}>
-                  <div className="meter-fill" style={{ width: `${xpPct}%`, ["--meter" as string]: "#f7cf62" }} />
+                  <div
+                    className="meter-fill"
+                    style={{ width: `${xpPct}%`, ["--meter" as string]: "#c4b5fd" }}
+                  />
                 </div>
-                <span className="font-display text-[9px] text-water-100/65">{xpPct}%</span>
+                <span className="font-display text-[9px] text-water-200/60">{xpPct}%</span>
               </div>
             </div>
           </div>
@@ -150,7 +156,7 @@ export function HUD({
               {level}
             </span>
 
-            <div className="mx-0.5 hidden h-6 w-[2px] rounded bg-white/10 sm:block" aria-hidden />
+            <div className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" aria-hidden />
 
             <button
               onClick={() => setInventoryOpen(true)}
@@ -186,7 +192,7 @@ export function HUD({
       </header>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-black/70 bg-[linear-gradient(180deg,#123743,#0a1f28)] pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#07060d]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
         aria-label="Navegação mobile"
       >
         <div className="grid grid-cols-5">
@@ -199,11 +205,14 @@ export function HUD({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex flex-col items-center gap-1 py-2 text-[9px] uppercase tracking-[0.1em] transition-colors",
-                  active ? "text-gold-300" : "text-water-100/70",
+                  active ? "text-water-200" : "text-ink/50",
                 )}
               >
                 {active && (
-                  <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-gold-400" aria-hidden />
+                  <span
+                    className="absolute inset-x-4 top-0 h-[2px] rounded-b bg-gradient-to-r from-blush-400 to-water-400"
+                    aria-hidden
+                  />
                 )}
                 <Icon size={18} />
                 {label}
@@ -215,11 +224,14 @@ export function HUD({
             aria-current={pathname.startsWith("/profile") ? "page" : undefined}
             className={cn(
               "relative flex flex-col items-center gap-1 py-2 text-[9px] uppercase tracking-[0.1em] transition-colors",
-              pathname.startsWith("/profile") ? "text-gold-300" : "text-water-100/70",
+              pathname.startsWith("/profile") ? "text-water-200" : "text-ink/50",
             )}
           >
             {pathname.startsWith("/profile") && (
-              <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-gold-400" aria-hidden />
+              <span
+                className="absolute inset-x-4 top-0 h-[2px] rounded-b bg-gradient-to-r from-blush-400 to-water-400"
+                aria-hidden
+              />
             )}
             <UserIcon size={18} />
             Perfil
