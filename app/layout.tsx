@@ -57,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       appearance={{
         variables: {
           colorPrimary: "#1f7188",
-          colorText: "#0d1b24",
+          colorForeground: "#0d1b24",
           colorBackground: "#fdf6e3",
           borderRadius: "4px",
           fontFamily: "Nunito, system-ui, sans-serif",

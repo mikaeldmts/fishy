@@ -5,12 +5,21 @@ import { randomSuffix, sanitizeNick } from "./utils";
 
 export type SessionUser = User & { house: House | null };
 
+const clerkConfigured = Boolean(
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
+);
+
 /**
  * Usuário da sessão (Clerk -> Neon).
  * Cria o registro + casinha no primeiro acesso. Nunca expõe dados do Clerk
  * além de nick/avatar.
+ *
+ * Sem as chaves do Clerk (ambiente local/primeiro deploy) não há sessão: as
+ * páginas redirecionam para /sign-in e as APIs respondem 401.
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
+  if (!clerkConfigured) return null;
+
   const { userId } = await auth();
   if (!userId) return null;
 

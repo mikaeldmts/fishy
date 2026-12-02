@@ -110,7 +110,7 @@ export function HUD({ nick, conchas, perolas, level, xpPct, xpFalta, isAdmin }: 
               @{nick}
             </Link>
             {clerkReady ? (
-              <UserButton afterSignOutUrl="/" />
+              <UserButton />
             ) : (
               <Link href="/sign-in" className="pixel-btn pixel-btn-ghost pixel-btn-sm">
                 Entrar

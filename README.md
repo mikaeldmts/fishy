@@ -15,6 +15,8 @@ Stack: **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Phaser 3 + Prisma
 
 ## 1. Como rodar
 
+Requer **Node.js 20.9+** (exigência do `@clerk/nextjs` v7).
+
 ```bash
 # 1. dependências
 npm install
