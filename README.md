@@ -1,4 +1,4 @@
-# 🎣 Fishy
+# 🎣 Fish
 
 Jogo de pesca **idle e social** em pixel art. Você escolhe uma vara, arremessa e fecha o jogo. Quando volta,
 o backend calcula cada tentativa offline, rola o loot e mostra o que subiu na rede. Sem energia, sem anúncio,
