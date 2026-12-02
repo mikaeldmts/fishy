@@ -1,7 +1,7 @@
 // Geometria e regras da sala do Lago (compartilhado entre servidor e cliente).
 
-export const ROOM_W = 13;
-export const ROOM_H = 11;
+export const ROOM_W = 17;
+export const ROOM_H = 13;
 export const TILE_W = 64;
 export const TILE_H = 32;
 export const HALF_W = TILE_W / 2;
@@ -11,17 +11,19 @@ export const STEP_MS = 260; // tempo de um passo entre tiles (igual ao Habbo)
 
 // '~' água, '.' deck de madeira. Areia é derivada da borda da água.
 const MAP_SRC = [
-  ".............",
-  ".............",
-  ".............",
-  "..~~~........",
-  ".~~~~~.......",
-  "~~~~~~~......",
-  "~~~~~~~......",
-  "~~~~~~~~.....",
-  "~~~~~~~~.....",
-  "~~~~~~~~~....",
-  "~~~~~~~~~....",
+  ".................",
+  ".................",
+  ".................",
+  "...~~~...........",
+  "..~~~~~..........",
+  ".~~~~~~~.........",
+  "~~~~~~~~~........",
+  "~~~~~~~~~~.......",
+  "~~~~~~~~~~~......",
+  "~~~~~~~~~~~~.....",
+  "~~~~~~~~~~~~.....",
+  "~~~~~~~~~~~~~....",
+  "~~~~~~~~~~~~~....",
 ];
 
 export type TileKind = "deck" | "sand" | "water";
@@ -117,14 +119,14 @@ export function nearestShore(from: Tile, water: Tile): Tile | null {
 
 export function spawnTile(userId: number): Tile {
   const spots: Tile[] = [
-    { x: 9, y: 4 },
-    { x: 10, y: 5 },
-    { x: 9, y: 6 },
-    { x: 8, y: 3 },
-    { x: 11, y: 4 },
-    { x: 10, y: 2 },
-    { x: 8, y: 7 },
+    { x: 11, y: 5 },
+    { x: 12, y: 6 },
     { x: 11, y: 7 },
+    { x: 10, y: 4 },
+    { x: 13, y: 5 },
+    { x: 12, y: 3 },
+    { x: 12, y: 8 },
+    { x: 13, y: 7 },
   ];
   return spots[userId % spots.length];
 }
