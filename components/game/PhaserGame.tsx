@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LakeScene } from "@/components/marketing/LakeScene";
-import { getCharacter, getSkin } from "@/lib/characters";
+import { characterArtDataUri } from "@/lib/characterArt";
+import { getSkin } from "@/lib/characters";
 import { cn } from "@/lib/utils";
 
 export interface GhostPlayer {
   nick: string;
   characterId: string;
   skinId: string;
+  level?: number;
+  spot?: number | null;
   pescando?: boolean;
 }
 
@@ -17,6 +20,7 @@ export interface PhaserGameProps {
   characterId: string;
   skinId: string;
   bioma: string;
+  level?: number;
   levelCasa?: number;
   levelLago?: number;
   ghosts?: GhostPlayer[];
@@ -60,28 +64,14 @@ const BIOME_VISUALS: Record<
 
 const FISH_NAMES = ["um lambari", "uma tilápia", "um bagre bigode", "um peixe-prata", "algo brilhante", "um baú afundado"];
 
-/** Paleta do bonequinho a partir do personagem + skin (estética). */
-function characterColors(characterId: string, skinId: string) {
-  const character = getCharacter(characterId);
-  const skin = getSkin(skinId);
-  return {
-    hat: character.visual.chapeu,
-    hair: character.visual.cabelo,
-    body: character.visual.corpo,
-    detail: character.visual.detalhe,
-    skinTone: "#f8eccd",
-    boots: "#4d2f1c",
-    aura: skin.corAura,
-    particle: skin.particulas,
-    particleColor: skin.corParticula,
-  };
-}
+const PLATE_FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
 
 export default function PhaserGame({
   mode = "lake",
   characterId,
   skinId,
   bioma,
+  level = 1,
   levelCasa = 1,
   levelLago = 1,
   ghosts = [],
@@ -94,14 +84,13 @@ export default function PhaserGame({
   const ghostsRef = useRef(ghosts);
   ghostsRef.current = ghosts;
   const ghostKey = useMemo(
-    () => ghosts.map((g) => `${g.nick}:${g.characterId}:${g.skinId}`).join("|"),
+    () => ghosts.map((g) => `${g.nick}:${g.characterId}:${g.skinId}:${g.level ?? 0}:${g.pescando ? 1 : 0}`).join("|"),
     [ghosts],
   );
 
   useEffect(() => {
     let destroyed = false;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
-    const colors = characterColors(characterId, skinId);
 
     (async () => {
       try {
@@ -123,7 +112,7 @@ export default function PhaserGame({
 
             scene.cameras.main.fadeIn(350, 10, 26, 34);
 
-            /* ---------------- texturas procedurais ---------------- */
+            /* ---------------- texturas procedurais do cenário ---------------- */
             if (!scene.textures.exists("fishy-water")) {
               const wg = scene.make.graphics({ x: 0, y: 0, add: false });
               wg.fillStyle(palette.water, 1).fillRect(0, 0, 64, 64);
@@ -152,7 +141,7 @@ export default function PhaserGame({
             const sky = scene.add.graphics();
             const top = Phaser.Display.Color.ValueToColor(palette.skyTop);
             const bottom = Phaser.Display.Color.ValueToColor(palette.skyBottom);
-            const bands = 14;
+            const bands = 24;
             for (let i = 0; i < bands; i++) {
               const c = Phaser.Display.Color.Interpolate.ColorWithColor(top, bottom, bands - 1, i);
               sky.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 1);
@@ -166,18 +155,16 @@ export default function PhaserGame({
               sky.fillRect(sx, sy, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
             }
 
-            // sol
             sky.fillStyle(palette.glow, 0.18).fillCircle(W - 110, 62, 40);
             sky.fillStyle(palette.glow, 0.9).fillCircle(W - 110, 62, 24);
             sky.fillStyle(0xffffff, 0.5).fillRect(W - 134, 56, 18, 5);
 
-            // nuvens
             const cloudLayer = scene.add.graphics();
             const drawCloud = (x: number, y: number, scale = 1) => {
               cloudLayer.fillStyle(0xffffff, 0.55);
-              cloudLayer.fillRect(x, y, 58 * scale, 8 * scale);
-              cloudLayer.fillRect(x + 12 * scale, y - 8 * scale, 34 * scale, 8 * scale);
-              cloudLayer.fillRect(x + 26 * scale, y - 14 * scale, 18 * scale, 8 * scale);
+              cloudLayer.fillEllipse(x, y, 58 * scale, 16 * scale);
+              cloudLayer.fillEllipse(x + 14 * scale, y - 8 * scale, 42 * scale, 22 * scale);
+              cloudLayer.fillEllipse(x + 30 * scale, y - 3 * scale, 30 * scale, 16 * scale);
             };
             drawCloud(90, 58);
             drawCloud(320, 38, 0.8);
@@ -211,7 +198,6 @@ export default function PhaserGame({
             waterShine.fillStyle(0xffffff, 0.1).fillRect(0, horizon + 22, W, 6);
 
             /* ---------------- peixinhos de fundo ---------------- */
-            const fishLayer = scene.add.group();
             for (let i = 0; i < 5; i++) {
               const fx = 80 + i * 170;
               const fy = horizon + 60 + ((i * 47) % 90);
@@ -224,19 +210,17 @@ export default function PhaserGame({
                 repeat: -1,
                 ease: "Sine.easeInOut",
               });
-              fishLayer.add(fish);
             }
 
             /* ---------------- casa ---------------- */
             const house = scene.add.graphics();
-            const drawHouse = (x: number, baseY: number, level: number) => {
+            const drawHouse = (x: number, baseY: number, lvl: number) => {
               const wood = 0x8a5a3b;
               const woodDark = 0x6b4429;
               const roof = 0x6b4429;
               house.fillStyle(0x0d1b24, 0.25).fillRect(x - 6, baseY, 128, 8);
 
-              if (level >= 4) {
-                // torre
+              if (lvl >= 4) {
                 house.fillStyle(wood).fillRect(x + 78, baseY - 118, 34, 118);
                 house.fillStyle(woodDark).fillRect(x + 74, baseY - 128, 42, 14);
                 house.fillStyle(0xef7d5b).fillRect(x + 92, baseY - 158, 4, 30);
@@ -249,29 +233,26 @@ export default function PhaserGame({
               for (let plank = 1; plank < 5; plank++) {
                 house.fillStyle(woodDark, 0.5).fillRect(x, baseY - 66 + plank * 13, 84, 2);
               }
-              // telhado em degraus
               house.fillStyle(roof).fillRect(x - 12, baseY - 70, 108, 8);
               house.fillStyle(roof).fillRect(x - 4, baseY - 82, 92, 14);
               house.fillStyle(0xa8724c).fillRect(x + 4, baseY - 96, 76, 16);
               house.fillStyle(roof).fillRect(x + 16, baseY - 104, 52, 10);
-              // porta
               house.fillStyle(woodDark).fillRect(x + 16, baseY - 38, 20, 38);
               house.fillStyle(0xf7cf62).fillRect(x + 31, baseY - 22, 3, 3);
-              // janela
               house.fillStyle(palette.glow, 0.9).fillRect(x + 52, baseY - 46, 20, 16);
               house.fillStyle(0x0d1b24, 0.6).fillRect(x + 61, baseY - 46, 2, 16);
               house.fillStyle(0x0d1b24, 0.6).fillRect(x + 52, baseY - 39, 20, 2);
 
-              if (level >= 2) {
+              if (lvl >= 2) {
                 house.fillStyle(0xfdf6e3, 0.5).fillRect(x + 60, baseY - 78, 22, 3);
                 house.fillStyle(woodDark).fillRect(x - 18, baseY - 18, 12, 18);
               }
-              if (level >= 3) {
+              if (lvl >= 3) {
                 house.fillStyle(palette.glow, 0.85).fillRect(x + 88, baseY - 50, 10, 12);
                 house.fillStyle(0x0d1b24, 0.5).fillRect(x + 88, baseY - 50, 10, 3);
                 house.fillStyle(0x8a5a3b).fillRect(x - 26, baseY - 30, 24, 4);
               }
-              if (level >= 5) {
+              if (lvl >= 5) {
                 house.fillStyle(0xf7cf62, 0.9).fillRect(x - 12, baseY - 70, 108, 3);
                 house.fillStyle(0xffe08a, 0.35).fillCircle(x + 42, baseY - 40, 46);
                 house.fillStyle(0x8a6bd9).fillRect(x + 26, baseY - 112, 32, 8);
@@ -296,81 +277,234 @@ export default function PhaserGame({
             deck.fillStyle(0x4d2f1c, 1).fillRect(deckX + 120, deckY + 17, 6, 26);
             deck.fillStyle(0xffffff, 0.12).fillRect(deckX, deckY, 140, 3);
 
-            /* ---------------- personagem principal ---------------- */
+            /* ---------------- personagens (arte vetorial) ---------------- */
             const playerX = deckX + 66;
-            const playerY = deckY + 2;
+            const playerY = deckY + 6;
 
-            const drawCharacter = (
-              g: any,
-              x: number,
-              y: number,
-              c: ReturnType<typeof characterColors>,
-              fishing = true,
-            ) => {
-              g.fillStyle(0x0d1b24, 0.28).fillEllipse(x, y + 1, 26, 7);
-              g.fillStyle(c.boots, 1).fillRect(x - 6, y - 6, 5, 6).fillRect(x + 2, y - 6, 5, 6);
-              g.fillStyle(c.body, 1).fillRect(x - 7, y - 21, 15, 16);
-              g.fillStyle(c.detail, 1).fillRect(x - 7, y - 14, 15, 3);
-              g.fillStyle(c.skinTone, 1).fillRect(x - 5, y - 32, 11, 11);
-              g.fillStyle(c.hair, 1).fillRect(x - 5, y - 34, 11, 4);
-              g.fillStyle(c.hat, 1).fillRect(x - 9, y - 38, 19, 4);
-              g.fillStyle(c.hat, 1).fillRect(x - 3, y - 44, 8, 6);
-              g.fillStyle(0x0d1b24, 1).fillRect(x - 3, y - 29, 2, 2).fillRect(x + 2, y - 29, 2, 2);
-              // braço + vara
-              g.fillStyle(c.skinTone, 1).fillRect(x + 8, y - 20, 4, 8);
-              if (fishing) {
-                g.lineStyle(2, 0x6b4429, 1).lineBetween(x + 10, y - 20, x + 18, y - 56);
-                g.lineStyle(2, 0xcfa55f, 1).lineBetween(x + 12, y - 30, x + 18, y - 56);
-              }
+            type SpriteSpec = {
+              characterId: string;
+              skinId: string;
+              nick: string;
+              level: number;
+              x: number;
+              y: number;
+              height: number;
+              fishing: boolean;
+              player: boolean;
+              alpha?: number;
             };
 
-            const player = scene.add.graphics({ x: playerX, y: playerY });
-            drawCharacter(player, 0, 0, colors, true);
-            scene.tweens.add({
-              targets: player,
-              y: playerY - 3,
-              duration: 1300,
-              yoyo: true,
-              repeat: -1,
-              ease: "Sine.easeInOut",
+            const specs: SpriteSpec[] = [];
+
+            const ghostList = ghostsRef.current.slice(0, 49);
+            ghostList.forEach((ghost, index) => {
+              const cols = 7;
+              const row = Math.floor(index / cols);
+              const col = index % cols;
+              specs.push({
+                characterId: ghost.characterId,
+                skinId: ghost.skinId,
+                nick: ghost.nick,
+                level: ghost.level ?? 1,
+                x: 96 + col * 118 + (row % 2) * 28,
+                y: horizon + 74 + row * 26,
+                height: 132 - row * 5,
+                fishing: ghost.pescando !== false,
+                player: false,
+                alpha: 0.97,
+              });
             });
 
-            /* ---------------- linha + boia animadas ---------------- */
-            const rodGfx = scene.add.graphics();
+            specs.push({
+              characterId,
+              skinId,
+              nick: nickname ?? "você",
+              level,
+              x: playerX,
+              y: playerY,
+              height: 182,
+              fishing: active,
+              player: true,
+            });
 
-            /* ---------------- partículas da skin ---------------- */
-            if (colors.particle !== "none") {
-              const particleColor = tint(colors.particleColor);
-              const config: any = {
-                speedY: { min: -22, max: -6 },
-                speedX: { min: -8, max: 8 },
-                lifespan: 2400,
-                frequency: colors.particle === "sparkle" || colors.particle === "stars" ? 160 : 300,
-                quantity: 1,
-                scale: { start: 0.9, end: 0 },
-                alpha: { start: 0.9, end: 0 },
-                tint: particleColor,
-                blendMode: colors.particle === "stars" || colors.particle === "sparkle" ? "ADD" : "NORMAL",
-                emitZone: { type: "random", source: new Phaser.Geom.Rectangle(-14, -46, 28, 46), quantity: 1 },
+            const loaders = new Map<string, (() => void)[]>();
+
+            const ensureTexture = (key: string, artCharacter: string, artSkin: string, then: () => void) => {
+              if (scene.textures.exists(key)) {
+                then();
+                return;
+              }
+              const waiting = loaders.get(key);
+              if (waiting) {
+                waiting.push(then);
+                return;
+              }
+              loaders.set(key, [then]);
+              const image = new Image();
+              image.onload = () => {
+                const canvas = document.createElement("canvas");
+                canvas.width = 480;
+                canvas.height = 680;
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                  scene.textures.addCanvas(key, canvas);
+                }
+                (loaders.get(key) ?? []).forEach((fn) => fn());
+                loaders.delete(key);
               };
-              if (colors.particle === "leaves") {
-                config.speedY = { min: 6, max: 22 };
-                config.gravityY = 6;
-              }
-              if (colors.particle === "fire") {
-                config.gravityY = -14;
-                config.scale = { start: 1.2, end: 0 };
-              }
-              scene.add.particles(playerX, playerY, "fishy-spark", config);
-            }
+              image.onerror = () => {
+                const callbacks = loaders.get(key) ?? [];
+                loaders.delete(key);
+                callbacks.forEach((fn) => fn());
+              };
+              image.src = characterArtDataUri(artCharacter, artSkin, { scale: 2 });
+            };
 
-            // brilho de santuário
-            if (levelCasa >= 5) {
-              const glow = scene.add.circle(playerX, playerY - 24, 46, palette.glow, 0.14);
-              scene.tweens.add({ targets: glow, alpha: 0.3, scale: 1.14, duration: 1800, yoyo: true, repeat: -1 });
-            }
+            const buildPlate = (spec: SpriteSpec, skin: ReturnType<typeof getSkin>) => {
+              const color = spec.player ? 0xf7cf62 : tint(skin.corAura);
+              const plate = scene.add.container(spec.x, spec.y - spec.height - 12);
+              const name = scene.add
+                .text(0, 0, spec.nick, {
+                  fontFamily: PLATE_FONT,
+                  fontSize: "13px",
+                  fontStyle: "700",
+                  color: "#fdf6e3",
+                })
+                .setOrigin(0, 0.5);
+              name.setShadow(0, 1, "#061117", 3, true, true);
 
-            /* ---------------- splash ---------------- */
+              const levelLabel = scene.add
+                .text(0, 0, `Lv ${spec.level}`, {
+                  fontFamily: PLATE_FONT,
+                  fontSize: "10px",
+                  fontStyle: "800",
+                  color: "#0d1b24",
+                })
+                .setOrigin(0.5, 0.5);
+
+              const chipW = Math.max(30, levelLabel.width + 10);
+              const width = Math.max(84, chipW + name.width + 20);
+              const bg = scene.add.graphics();
+              bg.fillStyle(0x061117, 0.82).fillRoundedRect(-width / 2, -13, width, 26, 9);
+              bg.lineStyle(2, color, 0.95).strokeRoundedRect(-width / 2, -13, width, 26, 9);
+              bg.fillStyle(spec.player ? 0xf7cf62 : color, 1).fillRoundedRect(-width / 2 + 3, -10, chipW, 20, 6);
+              bg.fillStyle(0xffffff, 0.12).fillRoundedRect(-width / 2 + 3, -10, chipW, 8, 5);
+
+              levelLabel.setPosition(-width / 2 + 3 + chipW / 2, 0);
+              name.setPosition(-width / 2 + chipW + 11, 0);
+
+              // brilho suave da skin atrás do texto
+              bg.fillStyle(color, 0.16).fillRoundedRect(-width / 2 + 1, -12, 6, 22, 4);
+
+              plate.add([bg, levelLabel, name]);
+              plate.setDepth(30);
+              return plate;
+            };
+
+            specs.forEach((spec) => {
+              const skin = getSkin(spec.skinId);
+              const key = `hero-${spec.characterId}-${spec.skinId}`;
+
+              ensureTexture(key, spec.characterId, spec.skinId, () => {
+                if (destroyed || !scene.textures.exists(key)) return;
+
+                // aura + sombra
+                const aura = scene.add.graphics({ x: spec.x, y: spec.y });
+                aura.fillStyle(tint(skin.corAura), spec.player ? 0.2 : 0.13);
+                aura.fillEllipse(0, -spec.height * 0.42, spec.height * 0.62, spec.height * 0.95);
+                aura.setDepth(9);
+                if (spec.player) {
+                  scene.tweens.add({
+                    targets: aura,
+                    alpha: 0.55,
+                    scaleX: 1.08,
+                    scaleY: 1.04,
+                    duration: 2200,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: "Sine.easeInOut",
+                  });
+                }
+
+                const ground = scene.add.graphics({ x: spec.x, y: spec.y });
+                ground.fillStyle(0x061117, spec.player ? 0.35 : 0.22);
+                ground.fillEllipse(0, 0, spec.height * 0.42, spec.height * 0.11);
+                ground.setDepth(10);
+
+                const sprite = scene.add.image(spec.x, spec.y, key).setOrigin(0.5, 1);
+                sprite.setDisplaySize(spec.height * (240 / 340), spec.height);
+                sprite.setAlpha(spec.alpha ?? 1);
+                sprite.setDepth(spec.player ? 19 : 12);
+
+                scene.tweens.add({
+                  targets: sprite,
+                  y: spec.y - 3,
+                  duration: 1300 + (spec.player ? 0 : specs.indexOf(spec) * 70),
+                  yoyo: true,
+                  repeat: -1,
+                  ease: "Sine.easeInOut",
+                });
+
+                const plate = buildPlate(spec, skin);
+                scene.tweens.add({
+                  targets: plate,
+                  y: plate.y - 3,
+                  duration: 1300 + (spec.player ? 0 : specs.indexOf(spec) * 70),
+                  yoyo: true,
+                  repeat: -1,
+                  ease: "Sine.easeInOut",
+                });
+
+                if (!spec.player && spec.fishing) {
+                  const rod = scene.add.graphics({ x: spec.x, y: spec.y }).setDepth(13);
+                  const handX = 18;
+                  const handY = -spec.height * 0.4;
+                  const tipX = 44;
+                  const tipY = -spec.height * 0.82;
+                  rod.lineStyle(2, 0x4d2f1c, 1).lineBetween(handX, handY, tipX, tipY);
+                  rod.lineStyle(1, 0xfdf6e3, 0.5).lineBetween(tipX, tipY, tipX + 26, 16);
+                  rod.fillStyle(0xef7d5b, 1).fillCircle(tipX + 26, 16, 3);
+                }
+
+                if (skin.particulas !== "none") {
+                  const config: any = {
+                    speedY: { min: -26, max: -8 },
+                    speedX: { min: -10, max: 10 },
+                    lifespan: 2400,
+                    frequency: skin.particulas === "sparkle" || skin.particulas === "stars" ? 190 : 340,
+                    quantity: 1,
+                    scale: { start: 0.9, end: 0 },
+                    alpha: { start: 0.9, end: 0 },
+                    tint: tint(skin.corParticula),
+                    blendMode: skin.particulas === "stars" || skin.particulas === "sparkle" ? "ADD" : "NORMAL",
+                    emitZone: {
+                      type: "random",
+                      source: new Phaser.Geom.Rectangle(
+                        -spec.height * 0.16,
+                        -spec.height * 0.95,
+                        spec.height * 0.32,
+                        spec.height * 0.9,
+                      ),
+                      quantity: 1,
+                    },
+                  };
+                  if (skin.particulas === "leaves") {
+                    config.speedY = { min: 6, max: 22 };
+                    config.gravityY = 6;
+                  }
+                  if (skin.particulas === "fire") {
+                    config.gravityY = -14;
+                    config.scale = { start: 1.2, end: 0 };
+                  }
+                  scene.add.particles(spec.x, spec.y, "fishy-spark", config).setDepth(18);
+                }
+              });
+            });
+
+            /* ---------------- linha + boia do jogador ---------------- */
+            const rodGfx = scene.add.graphics().setDepth(21);
+
             const splash = scene.add.particles(0, 0, "fishy-spark", {
               speed: { min: 30, max: 90 },
               angle: { min: 220, max: 320 },
@@ -382,62 +516,37 @@ export default function PhaserGame({
               quantity: 1,
             });
 
-            /* ---------------- fantasmas ---------------- */
-            const ghostSprites: { x: number; y: number; nick: string }[] = [];
-            const ghostList = ghostsRef.current.slice(0, 49);
-            ghostList.forEach((ghost, index) => {
-              const cols = 7;
-              const row = Math.floor(index / cols);
-              const col = index % cols;
-              const gx = 96 + col * 118 + (row % 2) * 28;
-              const gy = horizon + 58 + row * 30;
-              const ghostColors = characterColors(ghost.characterId, ghost.skinId);
-              const ghostGfx = scene.add.graphics({ x: gx, y: gy }).setScale(0.62).setAlpha(0.92);
-              drawCharacter(ghostGfx, 0, 0, ghostColors, ghost.pescando !== false);
-              if (ghost.pescando !== false) {
-                ghostGfx.lineStyle(1, 0xfdf6e3, 0.55).lineBetween(10, -20, 46, 34);
-                ghostGfx.fillStyle(0xef7d5b, 1).fillRect(44, 32, 4, 4);
-              }
-              scene.tweens.add({
-                targets: ghostGfx,
-                y: gy - 2,
-                duration: 1200 + (index % 5) * 180,
-                yoyo: true,
-                repeat: -1,
-                ease: "Sine.easeInOut",
-              });
+            if (levelCasa >= 5) {
+              const glow = scene.add.circle(playerX, playerY - 70, 56, palette.glow, 0.12).setDepth(11);
+              scene.tweens.add({ targets: glow, alpha: 0.28, scale: 1.14, duration: 1800, yoyo: true, repeat: -1 });
+            }
 
-              const label = scene.add
-                .text(gx, gy - 34, ghost.nick, {
-                  fontFamily: '"Pixelify Sans", monospace',
-                  fontSize: "10px",
-                  color: "#fdf6e3",
-                })
-                .setOrigin(0.5)
-                .setAlpha(0.72);
-              label.setShadow(1, 1, "#0d1b24", 0, true, true);
-
-              ghostSprites.push({ x: gx, y: gy - 44, nick: ghost.nick });
-            });
-
+            /* ---------------- balões de captura ---------------- */
             if (ghostList.length > 0) {
+              const ghostPlates = ghostList.map((ghost, index) => ({
+                nick: ghost.nick,
+                x: 96 + (index % 7) * 118 + (Math.floor(index / 7) % 2) * 28,
+                y: horizon + 74 + Math.floor(index / 7) * 26 - 132,
+              }));
               scene.time.addEvent({
                 delay: 7200,
                 loop: true,
                 callback: () => {
-                  const ghost = ghostSprites[Math.floor(Math.random() * ghostSprites.length)];
+                  const ghost = ghostPlates[Math.floor(Math.random() * ghostPlates.length)];
                   if (!ghost) return;
                   const fish = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
                   const balloon = scene.add
                     .text(ghost.x, ghost.y, `${ghost.nick} pescou ${fish}`, {
-                      fontFamily: '"Pixelify Sans", monospace',
-                      fontSize: "11px",
+                      fontFamily: PLATE_FONT,
+                      fontSize: "12px",
+                      fontStyle: "700",
                       color: "#0d1b24",
                       backgroundColor: "#fdf6e3",
-                      padding: { x: 6, y: 3 },
+                      padding: { x: 8, y: 4 },
                     })
                     .setOrigin(0.5)
-                    .setAlpha(0);
+                    .setAlpha(0)
+                    .setDepth(40);
                   scene.tweens.add({
                     targets: balloon,
                     alpha: 1,
@@ -463,12 +572,18 @@ export default function PhaserGame({
               state.bobber.x = bobX;
               state.bobber.y = bobY;
 
+              const handX = playerX + 24;
+              const handY = playerY - 68;
+              const tipX = playerX + 34;
+              const tipY = playerY - 152;
+
               rodGfx.clear();
-              rodGfx.lineStyle(2, 0x6b4429, 1).lineBetween(playerX + 10, playerY - 22, playerX + 22, playerY - 62);
+              rodGfx.lineStyle(3, 0x4d2f1c, 1).lineBetween(handX, handY, tipX - 4, tipY + 14);
+              rodGfx.lineStyle(2, 0xcfa55f, 1).lineBetween(handX + 2, handY - 2, tipX - 4, tipY + 12);
               if (active) {
-                rodGfx.lineStyle(1, 0xfdf6e3, 0.8).lineBetween(playerX + 22, playerY - 62, bobX, bobY);
-                rodGfx.fillStyle(0xef7d5b, 1).fillRect(bobX - 3, bobY - 3, 7, 7);
-                rodGfx.fillStyle(0xfdf6e3, 1).fillRect(bobX - 1, bobY - 3, 2, 3);
+                rodGfx.lineStyle(1, 0xfdf6e3, 0.8).lineBetween(tipX, tipY, bobX, bobY);
+                rodGfx.fillStyle(0xef7d5b, 1).fillCircle(bobX, bobY, 4);
+                rodGfx.fillStyle(0xfdf6e3, 1).fillRect(bobX - 1, bobY - 4, 2, 4);
                 rodGfx.lineStyle(1, 0xa5e6f0, 0.35);
                 rodGfx.strokeEllipse(bobX, bobY + 6, 30 + Math.sin(t * 2) * 8, 8);
                 rodGfx.strokeEllipse(bobX, bobY + 6, 50 + Math.cos(t * 1.4) * 10, 12);
@@ -484,7 +599,6 @@ export default function PhaserGame({
                 },
               });
             }
-
           },
           update(this: any, time: number) {
             this.__fishy?.updateVisuals?.(time);
@@ -497,8 +611,9 @@ export default function PhaserGame({
           height: H,
           parent: containerRef.current,
           backgroundColor: "#0a1a22",
-          pixelArt: true,
-          roundPixels: true,
+          pixelArt: false,
+          roundPixels: false,
+          antialias: true,
           transparent: false,
           scale: {
             mode: Phaser.Scale.FIT,
@@ -522,7 +637,7 @@ export default function PhaserGame({
       game = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, characterId, skinId, bioma, levelCasa, levelLago, ghostKey, active, nickname]);
+  }, [mode, characterId, skinId, bioma, levelCasa, levelLago, ghostKey, active, nickname, level]);
 
   if (failed) {
     return (
@@ -539,7 +654,7 @@ export default function PhaserGame({
     <div
       ref={containerRef}
       role="img"
-      aria-label={`Lago em pixel art com ${nickname ?? "seu personagem"} pescando`}
+      aria-label={`Lago em arte 2D com ${nickname ?? "seu personagem"} pescando`}
       className={cn(
         "relative aspect-[16/9] w-full overflow-hidden rounded-[5px] border-2 border-black/60 bg-night sm:aspect-[24/11]",
         className,

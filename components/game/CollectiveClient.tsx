@@ -19,6 +19,7 @@ import {
   TrophyIcon,
   WavesIcon,
 } from "@/components/ui/icons";
+import { getSkin } from "@/lib/characters";
 import { formatNumber } from "@/lib/utils";
 import type { RodOption, BaitOption, SessionView } from "./LakeClient";
 
@@ -38,6 +39,7 @@ export interface CollectiveClientProps {
   characterId: string;
   skinId: string;
   bioma: string;
+  level: number;
   levelCasa: number;
   conchas: number;
   perolas: number;
@@ -235,6 +237,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
               characterId={props.characterId}
               skinId={props.skinId}
               bioma={props.lake?.bioma ?? props.bioma}
+              level={props.level}
               levelCasa={props.levelCasa}
               nickname={props.nick}
               active={sessions.length > 0}
@@ -242,6 +245,8 @@ export function CollectiveClient(props: CollectiveClientProps) {
                 nick: membro.nick,
                 characterId: membro.characterId,
                 skinId: membro.skinId,
+                level: membro.level,
+                spot: membro.spot,
                 pescando: membro.pescando,
               }))}
             />
@@ -249,7 +254,11 @@ export function CollectiveClient(props: CollectiveClientProps) {
             <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
               <span className="nameplate">
                 <WavesIcon size={13} /> {props.lake?.bioma ?? props.bioma}
+                <span className="ml-1 rounded border border-gold-400/60 bg-gold-300/20 px-1 text-[9px] text-gold-300">
+                  Nv {props.level}
+                </span>
               </span>
+              <span className="nameplate">{getSkin(props.skinId).nome}</span>
               <Badge tone="dark">{totalMembros} fantasmas</Badge>
               {props.souMembro && <Badge tone="leaf">você está na beira</Badge>}
             </div>
@@ -481,11 +490,16 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     }`}
                   >
                     <span className="w-4 text-center font-display text-[11px] text-ink/40">{index + 1}</span>
-                    <Avatar characterId={membro.characterId} skinId={membro.skinId} size={22} ring={false} />
-                    <Link href={`/profile/${membro.nick}`} className="min-w-0 flex-1 truncate hover:underline">
-                      {membro.nick}
-                      {membro.pescando && <span className="ml-1 text-[10px] text-leaf-600">• na água</span>}
-                    </Link>
+                    <Avatar characterId={membro.characterId} skinId={membro.skinId} size={26} ring={false} />
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/profile/${membro.nick}`} className="block truncate text-[13px] leading-tight hover:underline">
+                        {membro.nick}
+                        {membro.pescando && <span className="ml-1 text-[10px] text-leaf-600">• na água</span>}
+                      </Link>
+                      <span className="block truncate text-[10px] leading-tight text-ink/45">
+                        Nv {membro.level} · {getSkin(membro.skinId).nome}
+                      </span>
+                    </div>
                     <span className="font-display text-xs text-gold-600">{formatNumber(membro.contribuicao)}</span>
                   </li>
                 ))}

@@ -142,8 +142,12 @@ export default async function ShopPage() {
             const equipada = user.skinId === skin.id;
             return (
               <li key={skin.id} className="tile flex flex-col p-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-display text-[13px] text-ink">{skin.nome}</p>
+                <div className="mb-2 flex items-center gap-2.5">
+                  <Avatar characterId={user.characterId} skinId={skin.id} size={48} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-[13px] text-ink">{skin.nome}</p>
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-ink/40">skin do personagem</p>
+                  </div>
                   <Badge tone={equipada ? "leaf" : desbloqueada ? "water" : "gold"}>
                     {equipada ? "em uso" : desbloqueada ? "liberada" : `${formatNumber(skin.custoConchas)}`}
                   </Badge>

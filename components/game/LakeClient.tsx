@@ -23,6 +23,7 @@ import {
   TrophyIcon,
   WavesIcon,
 } from "@/components/ui/icons";
+import { getSkin } from "@/lib/characters";
 import { formatDuration, formatNumber } from "@/lib/utils";
 
 export interface RodOption {
@@ -303,6 +304,7 @@ export function LakeClient(props: LakeClientProps) {
               characterId={props.characterId}
               skinId={props.skinId}
               bioma={props.bioma}
+              level={props.level}
               levelCasa={props.levelCasa}
               levelLago={props.levelLago}
               nickname={props.nick}
@@ -312,7 +314,11 @@ export function LakeClient(props: LakeClientProps) {
             <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
               <span className="nameplate">
                 <FishIcon size={13} /> @{props.nick}
+                <span className="ml-1 rounded border border-gold-400/60 bg-gold-300/20 px-1 text-[9px] text-gold-300">
+                  Nv {props.level}
+                </span>
               </span>
+              <span className="nameplate">{getSkin(props.skinId).nome}</span>
               <Badge tone={sessions.length > 0 ? "leaf" : "dark"}>
                 {sessions.length > 0 ? "vara na água" : "em repouso"}
               </Badge>

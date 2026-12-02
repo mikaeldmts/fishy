@@ -24,6 +24,7 @@ export default async function CollectivePage() {
         characterId={character.id}
         skinId={user.skinId}
         bioma={house.bioma}
+        level={user.level}
         levelCasa={house.levelCasa}
         conchas={user.conchas}
         perolas={user.perolas}
@@ -88,6 +89,7 @@ export default async function CollectivePage() {
       characterId={character.id}
       skinId={user.skinId}
       bioma={house.bioma}
+      level={user.level}
       levelCasa={house.levelCasa}
       conchas={user.conchas}
       perolas={user.perolas}

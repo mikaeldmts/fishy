@@ -55,7 +55,10 @@ export default async function ProfilePage({ params }: { params: Promise<{ nick: 
           <Avatar characterId={profile.characterId} skinId={profile.skinId} size={56} />
           <div>
             <p className="eyebrow text-water-100/65">Perfil público</p>
-            <h1 className="text-2xl leading-tight text-cream sm:text-3xl">{profile.nick}</h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl leading-tight text-cream sm:text-3xl">
+              {profile.nick}
+              <span className="level-badge">Nv {profile.level}</span>
+            </h1>
             <p className="text-xs text-water-100/70">
               {character.nome} · skin {skin.nome} · nível {profile.level} · desde {formatDate(profile.createdAt)}
             </p>
@@ -77,6 +80,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ nick: 
               characterId={profile.characterId}
               skinId={profile.skinId}
               bioma={profile.house?.bioma ?? "Floresta"}
+              level={profile.level}
               levelCasa={profile.house?.levelCasa ?? 1}
               levelLago={profile.house?.levelLago ?? 1}
               nickname={profile.nick}
@@ -86,7 +90,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ nick: 
             <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
               <span className="nameplate">
                 <FishIcon size={13} /> @{profile.nick}
+                <span className="ml-1 rounded border border-gold-400/60 bg-gold-300/20 px-1 text-[9px] text-gold-300">
+                  Nv {profile.level}
+                </span>
               </span>
+              <span className="nameplate">{skin.nome}</span>
               <Badge tone={activeSession ? "leaf" : "dark"}>
                 {activeSession ? "pescando agora" : "vara recolhida"}
               </Badge>
