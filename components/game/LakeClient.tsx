@@ -4,11 +4,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import PhaserGame from "./PhaserGame";
+import { Avatar } from "./Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import {
+  BagIcon,
+  ChestIcon,
+  ClockIcon,
+  FishIcon,
+  GemIcon,
+  RodIcon,
+  ShellIcon,
+  SparkIcon,
+  StarIcon,
+  TrophyIcon,
+  WavesIcon,
+} from "@/components/ui/icons";
 import { formatDuration, formatNumber } from "@/lib/utils";
 
 export interface RodOption {
@@ -111,7 +125,10 @@ export function LakeClient(props: LakeClientProps) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const vara = useMemo(() => props.rods.find((r) => r.id === varaId) ?? props.rods[0], [props.rods, varaId]);
+  const vara = useMemo(
+    () => props.rods.find((r) => r.id === varaId) ?? props.rods[0],
+    [props.rods, varaId],
+  );
 
   const sessions = props.sessions.map((session) => {
     const elapsed = Math.max(0, Math.floor((now - new Date(session.startedAt).getTime()) / 1000));
@@ -129,6 +146,9 @@ export function LakeClient(props: LakeClientProps) {
   });
 
   const totalPendente = sessions.reduce((sum, s) => sum + s.attempts, 0);
+  const totalHoras = props.sessions.length
+    ? Math.max(...sessions.map((s) => s.elapsed))
+    : 0;
 
   const post = async (url: string, body?: unknown) => {
     const response = await fetch(url, {
@@ -194,7 +214,10 @@ export function LakeClient(props: LakeClientProps) {
   const pedirDica = async () => {
     setBusy("npc");
     try {
-      const json = await post("/api/ai/generate", { tipo: "npc", contexto: `nível ${props.level}, casa ${props.levelCasa}` });
+      const json = await post("/api/ai/generate", {
+        tipo: "npc",
+        contexto: `nível ${props.level}, casa ${props.levelCasa}`,
+      });
       setNpc(json.ok ? json.texto : "O Velho Pescador está dormindo. Tente mais tarde.");
     } catch {
       setNpc("O Velho Pescador está dormindo. Tente mais tarde.");
@@ -228,11 +251,53 @@ export function LakeClient(props: LakeClientProps) {
       )
     : null;
 
+  const upgradeMateriaisOk =
+    props.proximoUpgrade?.materiais.every((material) => material.possui >= material.qtd) ?? false;
+  const podeSubir =
+    Boolean(props.proximoUpgrade) &&
+    upgradeMateriaisOk &&
+    props.conchas >= (props.proximoUpgrade?.custoConchas ?? 0) &&
+    props.perolas >= (props.proximoUpgrade?.custoPerolas ?? 0);
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-        <div className="space-y-3">
-          <div className="relative">
+      {/* ---------------------------------------------------------------- */}
+      {/* cabeçalho                                                        */}
+      {/* ---------------------------------------------------------------- */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Avatar characterId={props.characterId} skinId={props.skinId} size={48} />
+          <div>
+            <p className="eyebrow text-water-100/65">Meu lago · {props.bioma}</p>
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl leading-tight text-cream sm:text-3xl">
+              {props.casaAtual.nome}
+              <span className="level-badge">Nv {props.levelCasa}</span>
+            </h1>
+            <p className="text-xs text-water-100/70">
+              {props.characterName} · {props.characterResumo}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="pixel-chip">
+            <RodIcon size={13} /> {props.slots} {props.slots === 1 ? "vara" : "varas"}
+          </span>
+          <span className="pixel-chip">
+            <WavesIcon size={13} /> lago Nv {props.levelLago}
+          </span>
+          <span className="pixel-chip">
+            <FishIcon size={13} /> {props.visits24h} visitas 24h
+          </span>
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+          {/* ------------------------------------------------------------ */}
+          {/* cena                                                         */}
+          {/* ------------------------------------------------------------ */}
+          <div className="scene-frame">
             <PhaserGame
               mode="lake"
               characterId={props.characterId}
@@ -243,98 +308,170 @@ export function LakeClient(props: LakeClientProps) {
               nickname={props.nick}
               active={sessions.length > 0}
             />
-            <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1.5">
-              <Badge tone="dark">@{props.nick}</Badge>
-              <Badge tone="water">{props.bioma}</Badge>
-              <Badge tone="gold">Casa {props.levelCasa}</Badge>
-            </div>
-            <div className="pointer-events-none absolute bottom-2 right-2">
+
+            <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+              <span className="nameplate">
+                <FishIcon size={13} /> @{props.nick}
+              </span>
               <Badge tone={sessions.length > 0 ? "leaf" : "dark"}>
                 {sessions.length > 0 ? "vara na água" : "em repouso"}
               </Badge>
             </div>
+
+            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
+              <div className="hidden rounded-md border-2 border-black/70 bg-[#061117]/85 px-2.5 py-1.5 backdrop-blur-sm sm:block">
+                <p className="font-display text-[10px] uppercase tracking-[0.16em] text-water-100/70">
+                  {sessions.length > 0 ? "maior rede na água" : "nenhuma rede na água"}
+                </p>
+                <p className="font-display text-sm text-cream">
+                  {sessions.length > 0 ? formatDuration(totalHoras) : "Arremesse para começar"}
+                  {totalPendente > 0 && (
+                    <span className="ml-2 text-gold-300">+{formatNumber(totalPendente)} peixes</span>
+                  )}
+                </p>
+              </div>
+
+              {totalPendente > 0 ? (
+                <button
+                  onClick={() => coletar()}
+                  disabled={busy === "coletar"}
+                  className="pixel-btn pixel-btn-gold"
+                >
+                  <ChestIcon size={15} />
+                  {busy === "coletar" ? "Recolhendo…" : `Coletar ${formatNumber(totalPendente)}`}
+                </button>
+              ) : (
+                <button
+                  onClick={pescar}
+                  disabled={busy === "pescar" || sessions.length >= props.slots}
+                  className="pixel-btn pixel-btn-gold"
+                >
+                  <RodIcon size={15} />
+                  {busy === "pescar" ? "Arremessando…" : "Arremessar"}
+                </button>
+              )}
+            </div>
           </div>
 
+          {/* ------------------------------------------------------------ */}
+          {/* toolbelt                                                     */}
+          {/* ------------------------------------------------------------ */}
           <Card
-            title="Arremessar"
-            subtitle={`${props.slots} ${props.slots === 1 ? "slot" : "slots"} de vara · ${props.characterName} · ${props.characterResumo}`}
-            action={totalPendente > 0 ? <Badge tone="gold">{totalPendente} tentativas prontas</Badge> : null}
+            title="Arremessar a vara"
+            eyebrow="Preparar a pescaria"
+            icon={<RodIcon size={16} />}
+            subtitle={`${vara?.segundos ?? 0}s por tentativa nesta vara · até 12h de pesca acumulada por coleta`}
+            action={
+              totalPendente > 0 ? (
+                <Badge tone="gold">
+                  <FishIcon size={11} /> {totalPendente} prontos
+                </Badge>
+              ) : null
+            }
           >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">Vara</span>
-                <select className="pixel-input" value={varaId} onChange={(event) => setVaraId(event.target.value)}>
-                  {props.rods.map((rod) => (
-                    <option key={rod.id} value={rod.id} disabled={!rod.owned}>
-                      {rod.nome} · {rod.segundos}s {rod.owned ? "" : "(não possui)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="space-y-3">
+              <div>
+                <p className="eyebrow mb-1.5 text-ink/45">Vara equipada</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {props.rods.map((rod) => {
+                    const active = rod.id === varaId;
+                    return (
+                      <button
+                        key={rod.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setVaraId(rod.id)}
+                        disabled={!rod.owned}
+                        className={`tile flex items-center gap-2.5 px-2.5 py-2 text-left ${
+                          active ? "ring-2 ring-[#f3c34d] ring-offset-2 ring-offset-[#f8ecd3]" : ""
+                        }`}
+                      >
+                        <span className="tile-sprite h-9 w-9 text-water-700">
+                          <RodIcon size={20} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-display text-[13px] leading-tight text-ink">
+                            {rod.nome}
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-ink/50">
+                            <ClockIcon size={10} /> {rod.segundos}s por peixe
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-              <label className="block">
-                <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">
-                  Isca (opcional, consumida)
-                </span>
-                <select className="pixel-input" value={baitId} onChange={(event) => setBaitId(event.target.value)}>
-                  <option value="">Sem isca</option>
-                  {props.baits.map((bait) => (
-                    <option key={bait.id} value={bait.id}>
-                      {bait.nome} ({bait.quantidade})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+              <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <label className="block">
+                  <span className="eyebrow mb-1.5 block text-ink/45">
+                    Isca (opcional, consumida por arremesso)
+                  </span>
+                  <select className="pixel-input" value={baitId} onChange={(event) => setBaitId(event.target.value)}>
+                    <option value="">Sem isca</option>
+                    {props.baits.map((bait) => (
+                      <option key={bait.id} value={bait.id}>
+                        {bait.nome} ({bait.quantidade})
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <p className="mt-2 text-[11px] leading-relaxed text-ink/50">
-              {vara?.segundos}s por tentativa nesta vara. O servidor calcula até 12h de pesca por coleta —
-              você pode fechar o jogo e voltar depois.
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button onClick={pescar} loading={busy === "pescar"} variant="gold">
-                Pescar no meu lago
-              </Button>
-              <Button
-                onClick={() => coletar()}
-                loading={busy === "coletar"}
-                variant="water"
-                disabled={sessions.length === 0}
-              >
-                Coletar tudo
-              </Button>
-              <Link href="/collective" className="pixel-btn pixel-btn-ghost">
-                Ir ao lago coletivo
-              </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={pescar} loading={busy === "pescar"} variant="gold" size="lg">
+                    Pescar no meu lago
+                  </Button>
+                  <Link href="/collective" className="pixel-btn pixel-btn-ghost">
+                    <WavesIcon size={14} /> Coletivo
+                  </Link>
+                </div>
+              </div>
             </div>
           </Card>
 
-          {sessions.length > 0 && (
-            <div className="grid gap-2 sm:grid-cols-2">
+          {/* ------------------------------------------------------------ */}
+          {/* redes ativas                                                 */}
+          {/* ------------------------------------------------------------ */}
+          {sessions.length > 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2">
               {sessions.map((session) => (
-                <div key={session.id} className="pixel-panel p-3">
+                <div key={session.id} className="panel p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-display text-sm">{session.varaNome}</p>
-                      <p className="text-[11px] uppercase tracking-widest text-ink/45">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm text-ink">{session.varaNome}</p>
+                      <p className="eyebrow mt-0.5 text-ink/40">
                         {session.local === "PROPRIO" ? "meu lago" : session.lakeNome ?? "lago coletivo"}
                       </p>
                     </div>
-                    <Badge tone={session.attempts > 0 ? "leaf" : "neutral"}>
-                      {session.attempts} peixes
-                    </Badge>
+                    <span
+                      className={`rounded-md border-2 px-2 py-0.5 font-display text-xs ${
+                        session.attempts > 0
+                          ? "border-leaf-600/60 bg-leaf-300/60 text-leaf-600"
+                          : "border-ink/20 bg-white/60 text-ink/50"
+                      }`}
+                    >
+                      {formatNumber(session.attempts)}
+                    </span>
                   </div>
-                  <div className="mt-2">
-                    <ProgressBar value={session.pct} label={`próximo em ${session.proximoEm}s`} tone="water" />
+
+                  <div className="mt-2.5">
+                    <ProgressBar
+                      value={session.pct}
+                      label={session.attempts > 0 ? "próximo peixe pronto" : `próximo em ${session.proximoEm}s`}
+                      tone={session.attempts > 0 ? "gold" : "water"}
+                    />
                   </div>
-                  <p className="mt-1 text-[11px] text-ink/50">
-                    na água há {formatDuration(session.elapsed)} {session.limitado && "· limite de 12h atingido"}
+
+                  <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink/50">
+                    <ClockIcon size={11} /> na água há {formatDuration(session.elapsed)}
+                    {session.limitado && " · limite de 12h atingido"}
                   </p>
+
                   <Button
                     size="sm"
                     variant="gold"
-                    className="mt-2 w-full"
+                    className="mt-2.5 w-full"
                     onClick={() => coletar(session.id)}
                     loading={busy === session.id}
                     disabled={session.attempts < 1}
@@ -344,45 +481,92 @@ export function LakeClient(props: LakeClientProps) {
                 </div>
               ))}
             </div>
+          ) : (
+            <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-md border-2 border-ink/60 bg-sand-200/70 text-ink/60">
+                  <FishIcon size={18} />
+                </span>
+                <div>
+                  <p className="font-display text-sm text-ink">O lago está parado</p>
+                  <p className="text-xs text-ink/55">Escolha uma vara acima e arremesse. O tempo trabalha por você.</p>
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="space-y-4">
+        {/* -------------------------------------------------------------- */}
+        {/* coluna lateral                                                 */}
+        {/* -------------------------------------------------------------- */}
+        <aside className="min-w-0 space-y-4">
           <Card
             title="Minha casinha"
-            subtitle={props.casaAtual.nome}
+            eyebrow={props.casaAtual.nome}
+            icon={<ChestIcon size={16} />}
             action={<Badge tone="gold">Nv {props.levelCasa}</Badge>}
           >
-            <p className="text-sm text-ink/70">{props.casaAtual.beneficio}</p>
+            <p className="text-sm leading-relaxed text-ink/70">{props.casaAtual.beneficio}</p>
 
             {props.proximoUpgrade ? (
-              <div className="mt-3 rounded-pixel border-2 border-ink/15 bg-white/60 p-3">
-                <p className="font-display text-sm">
-                  Próximo: {props.proximoUpgrade.nome} (Nv {props.proximoUpgrade.nivel})
-                </p>
+              <div className="rail-card rail-card-gold mt-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="eyebrow text-ink/45">Próxima melhoria</p>
+                    <p className="font-display text-sm text-ink">
+                      {props.proximoUpgrade.nome} <span className="text-ink/45">Nv {props.proximoUpgrade.nivel}</span>
+                    </p>
+                  </div>
+                  <Badge tone={podeSubir ? "leaf" : "neutral"}>{podeSubir ? "pronto" : "reunir"}</Badge>
+                </div>
                 <p className="mt-0.5 text-xs text-ink/60">{props.proximoUpgrade.beneficio}</p>
-                <ul className="mt-2 space-y-0.5 text-xs">
-                  <li className={props.conchas >= props.proximoUpgrade.custoConchas ? "text-leaf-600" : "text-coral-600"}>
-                    🐚 {formatNumber(props.proximoUpgrade.custoConchas)} Conchas
+
+                <ul className="mt-2 space-y-1 text-xs">
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-ink/70">
+                      <ShellIcon size={12} /> Conchas
+                    </span>
+                    <span
+                      className={
+                        props.conchas >= props.proximoUpgrade.custoConchas ? "text-leaf-600" : "text-coral-600"
+                      }
+                    >
+                      {formatNumber(props.conchas)} / {formatNumber(props.proximoUpgrade.custoConchas)}
+                    </span>
                   </li>
                   {props.proximoUpgrade.custoPerolas > 0 && (
-                    <li className={props.perolas >= props.proximoUpgrade.custoPerolas ? "text-leaf-600" : "text-coral-600"}>
-                      💎 {props.proximoUpgrade.custoPerolas} Pérolas
+                    <li className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-ink/70">
+                        <GemIcon size={12} /> Pérolas
+                      </span>
+                      <span
+                        className={
+                          props.perolas >= props.proximoUpgrade.custoPerolas ? "text-leaf-600" : "text-coral-600"
+                        }
+                      >
+                        {formatNumber(props.perolas)} / {props.proximoUpgrade.custoPerolas}
+                      </span>
                     </li>
                   )}
                   {props.proximoUpgrade.materiais.map((material) => (
-                    <li
-                      key={material.itemId}
-                      className={material.possui >= material.qtd ? "text-leaf-600" : "text-coral-600"}
-                    >
-                      🪵 {material.nome}: {material.possui}/{material.qtd}
+                    <li key={material.itemId} className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 text-ink/70">
+                        <span className="h-2 w-2 shrink-0 rounded-sm bg-wood-500" aria-hidden />
+                        <span className="truncate">{material.nome}</span>
+                      </span>
+                      <span
+                        className={material.possui >= material.qtd ? "text-leaf-600" : "text-coral-600"}
+                      >
+                        {material.possui}/{material.qtd}
+                      </span>
                     </li>
                   ))}
                 </ul>
+
                 <Button
                   size="sm"
-                  variant="wood"
-                  className="mt-2 w-full"
+                  variant={podeSubir ? "gold" : "wood"}
+                  className="mt-2.5 w-full"
                   onClick={melhorarCasa}
                   loading={busy === "casa"}
                 >
@@ -390,35 +574,46 @@ export function LakeClient(props: LakeClientProps) {
                 </Button>
               </div>
             ) : (
-              <p className="mt-3 text-sm text-gold-600">Santuário Lendário completo. O lago agradece.</p>
+              <p className="rail-card rail-card-gold mt-3 text-sm text-gold-600">
+                Santuário Lendário completo. O lago agradece.
+              </p>
             )}
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
-              <div className="rounded-pixel border-2 border-ink/10 bg-white/60 px-2 py-1.5">
-                <p className="font-display text-base">{props.slots}</p>
-                <p className="uppercase tracking-widest text-ink/45">slots de vara</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="stat">
+                <p className="stat-value">{props.slots}</p>
+                <p className="stat-label">slots de vara</p>
               </div>
-              <div className="rounded-pixel border-2 border-ink/10 bg-white/60 px-2 py-1.5">
-                <p className="font-display text-base">{props.levelLago}</p>
-                <p className="uppercase tracking-widest text-ink/45">nível do lago</p>
+              <div className="stat">
+                <p className="stat-value">{props.levelLago}</p>
+                <p className="stat-label">nível do lago</p>
               </div>
             </div>
           </Card>
 
-          <Card title="Avisos do deck" subtitle="Visitas e eventos">
+          <Card title="Beira do lago" eyebrow="Visitas e eventos" icon={<WavesIcon size={16} />}>
             {props.visits24h > 0 ? (
-              <p className="rounded-pixel border-2 border-water-500/40 bg-water-100/60 px-3 py-2 text-sm">
-                <strong>{props.visits24h}</strong> {props.visits24h === 1 ? "pescador visitou" : "pescadores visitaram"} seu lago nas últimas 24h.
+              <p className="rail-card rail-card-water flex items-center gap-2 text-sm text-ink/75">
+                <WavesIcon size={16} className="text-water-600" />
+                <span>
+                  <strong>{props.visits24h}</strong>{" "}
+                  {props.visits24h === 1 ? "pescador passou" : "pescadores passaram"} por aqui nas últimas 24h.
+                </span>
               </p>
             ) : (
-              <p className="text-sm text-ink/60">Ninguém passou por aqui hoje. Que tal visitar um vizinho?</p>
+              <p className="text-sm text-ink/60">
+                Ninguém passou por aqui hoje. Que tal visitar um vizinho pelo ranking?
+              </p>
             )}
 
             {props.visitantes.length > 0 && (
-              <ul className="mt-2 space-y-1 text-xs text-ink/65">
+              <ul className="mt-2 space-y-1">
                 {props.visitantes.slice(0, 4).map((visitante, index) => (
-                  <li key={`${visitante.nick}-${index}`} className="flex items-center justify-between gap-2">
-                    <Link href={`/profile/${visitante.nick}`} className="hover:underline">
+                  <li
+                    key={`${visitante.nick}-${index}`}
+                    className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1 text-xs"
+                  >
+                    <Link href={`/profile/${visitante.nick}`} className="truncate font-semibold hover:underline">
                       @{visitante.nick}
                     </Link>
                     <span className="text-ink/40">{new Date(visitante.quando).toLocaleDateString("pt-BR")}</span>
@@ -428,90 +623,104 @@ export function LakeClient(props: LakeClientProps) {
             )}
 
             {props.lakeAberto && (
-              <div className="mt-3 rounded-pixel border-2 border-rune-500/30 bg-rune-300/15 px-3 py-2">
-                <p className="font-display text-sm">🌊 {props.lakeAberto.nome}</p>
+              <div className="rail-card rail-card-rune mt-3">
+                <p className="flex items-center gap-1.5 font-display text-sm text-rune-600">
+                  <WavesIcon size={14} /> {props.lakeAberto.nome}
+                </p>
                 <p className="text-xs text-ink/60">
                   {props.lakeAberto.membros}/{props.lakeAberto.vagasMax} pescadores na beira
                 </p>
-                <Link href="/collective" className="pixel-btn pixel-btn-water pixel-btn-sm mt-2">
+                <Link href="/collective" className="pixel-btn pixel-btn-rune pixel-btn-sm mt-2">
                   Entrar no coletivo
                 </Link>
               </div>
             )}
           </Card>
 
-          <Card title="Velho Pescador" subtitle="Conselhos com IA (cacheada)">
-            {npc ? (
-              <p className="rounded-pixel border-2 border-ink/15 bg-white/70 px-3 py-2 text-sm italic">{npc}</p>
-            ) : (
-              <p className="text-sm text-ink/60">
-                “Peixe grande não tem pressa, filho. Deixe a vara e vá viver.”
-              </p>
-            )}
+          <Card title="Velho Pescador" eyebrow="Conselhos do lago" icon={<SparkIcon size={16} />}>
+            <p className="rounded-md border-2 border-ink/15 bg-white/65 px-3 py-2 text-sm italic leading-relaxed text-ink/75">
+              {npc ?? "“Peixe grande não tem pressa, filho. Deixe a vara e vá viver.”"}
+            </p>
             <Button size="sm" variant="ghost" className="mt-2" onClick={pedirDica} loading={busy === "npc"}>
               Pedir conselho
             </Button>
           </Card>
 
           {props.conquistas.length > 0 && (
-            <Card title="Conquistas recentes" subtitle="Cada uma rende Pérolas">
+            <Card title="Conquistas recentes" eyebrow="Cada uma rende pérolas" icon={<TrophyIcon size={16} />}>
               <ul className="flex flex-wrap gap-1.5">
                 {props.conquistas.map((conquista) => (
                   <li key={conquista.nome}>
-                    <Badge tone="gold">🏅 {conquista.nome}</Badge>
+                    <Badge tone="gold">
+                      <StarIcon size={11} /> {conquista.nome}
+                    </Badge>
                   </li>
                 ))}
               </ul>
             </Card>
           )}
-        </div>
+        </aside>
       </div>
 
       {toast && (
-        <div className="fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-pixel border-[3px] border-ink bg-cream px-4 py-3 text-sm shadow-pixel md:bottom-6">
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-lg border-[3px] border-ink bg-cream px-4 py-3 text-sm text-ink shadow-[0_6px_0_rgba(8,18,24,.55)] md:bottom-6"
+        >
           {toast}
         </div>
       )}
 
-      <Modal open={Boolean(report)} onClose={() => setReport(null)} title="Relatório da coleta" size="lg">
+      <Modal
+        open={Boolean(report)}
+        onClose={() => setReport(null)}
+        title="Relatório da coleta"
+        eyebrow="A rede subiu"
+        size="lg"
+      >
         {relatorio && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
-                { label: "Tentativas", value: formatNumber(relatorio.attempts) },
-                { label: "Conchas", value: `+${formatNumber(relatorio.conchas)}` },
-                { label: "XP", value: `+${formatNumber(relatorio.xp)}` },
-                { label: "Pérolas", value: `+${formatNumber(relatorio.perolas)}` },
-              ].map((stat) => (
-                <div key={stat.label} className="rounded-pixel border-2 border-ink/15 bg-white/70 px-2 py-1.5 text-center">
-                  <p className="font-display text-lg leading-tight">{stat.value}</p>
-                  <p className="text-[10px] uppercase tracking-widest text-ink/45">{stat.label}</p>
+                { label: "Tentativas", value: formatNumber(relatorio.attempts), Icon: RodIcon },
+                { label: "Conchas", value: `+${formatNumber(relatorio.conchas)}`, Icon: ShellIcon },
+                { label: "XP", value: `+${formatNumber(relatorio.xp)}`, Icon: SparkIcon },
+                { label: "Pérolas", value: `+${formatNumber(relatorio.perolas)}`, Icon: GemIcon },
+              ].map(({ label, value, Icon }) => (
+                <div key={label} className="stat">
+                  <Icon size={14} className="mx-auto mb-1 text-ink/40" />
+                  <p className="stat-value">{value}</p>
+                  <p className="stat-label">{label}</p>
                 </div>
               ))}
             </div>
 
             {relatorio.limitado && (
-              <p className="rounded-pixel border-2 border-gold-500/50 bg-gold-300/25 px-3 py-2 text-xs">
+              <p className="rounded-md border-2 border-gold-500/50 bg-gold-300/25 px-3 py-2 text-xs text-ink/75">
                 Você ficou mais de 12h fora: o cálculo considera no máximo 12h por coleta (anti-exploit).
               </p>
             )}
 
             {relatorio.bosses.length > 0 && (
-              <p className="rounded-pixel border-2 border-rune-500/40 bg-rune-300/25 px-3 py-2 text-sm">
-                🐙 O {relatorio.bosses[0]} apareceu no lago coletivo! +3 Pérolas.
+              <p className="rounded-md border-2 border-rune-500/40 bg-rune-300/25 px-3 py-2 text-sm text-rune-600">
+                O {relatorio.bosses[0]} apareceu no lago coletivo! +3 Pérolas.
               </p>
             )}
 
             <div>
-              <h3 className="font-display text-sm uppercase tracking-widest text-ink/55">O que subiu na rede</h3>
-              <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {relatorio.drops.length === 0 && <li className="text-sm text-ink/60">Só água. Acontece.</li>}
+              <h3 className="eyebrow mb-2 text-ink/45">O que subiu na rede</h3>
+              <ul className="grid gap-1.5 sm:grid-cols-2">
+                {relatorio.drops.length === 0 && (
+                  <li className="rounded-md border-2 border-ink/10 bg-white/60 px-3 py-2 text-sm text-ink/60">
+                    Só água. Acontece.
+                  </li>
+                )}
                 {relatorio.drops.map((drop) => (
-                  <li
-                    key={drop.itemId}
-                    className="flex items-center justify-between gap-2 rounded-pixel border-2 border-ink/10 bg-white/70 px-2.5 py-1.5 text-sm"
-                  >
-                    <span className="truncate">
+                  <li key={drop.itemId} className={`tile rarity-${drop.raridade} flex items-center gap-2 px-2.5 py-1.5`}>
+                    <span className="tile-sprite h-8 w-8 text-ink/60" data-rarity={drop.raridade}>
+                      <FishIcon size={16} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink">
                       {drop.quantidade}x {drop.nome}
                     </span>
                     <Badge rarity={drop.raridade}>{drop.raridade}</Badge>
@@ -521,12 +730,13 @@ export function LakeClient(props: LakeClientProps) {
             </div>
 
             {relatorio.conquistas.length > 0 && (
-              <div className="rounded-pixel border-2 border-gold-500/40 bg-gold-300/20 px-3 py-2">
-                <p className="font-display text-sm">Novas conquistas</p>
-                <ul className="mt-1 space-y-0.5 text-sm">
+              <div className="rail-card rail-card-gold">
+                <p className="font-display text-sm text-gold-600">Novas conquistas</p>
+                <ul className="mt-1 space-y-0.5 text-sm text-ink/75">
                   {relatorio.conquistas.map((conquista) => (
-                    <li key={conquista.nome}>
-                      🏅 {conquista.nome} <span className="text-gold-600">+{conquista.perolas} 💎</span>
+                    <li key={conquista.nome} className="flex items-center gap-1.5">
+                      <StarIcon size={12} className="text-gold-500" /> {conquista.nome}
+                      <span className="text-gold-600">+{conquista.perolas} pérolas</span>
                     </li>
                   ))}
                 </ul>
@@ -538,7 +748,7 @@ export function LakeClient(props: LakeClientProps) {
                 Fechar
               </Button>
               <Link href="/inventory" className="pixel-btn pixel-btn-water">
-                Ver mochila
+                <BagIcon size={14} /> Ver mochila
               </Link>
             </div>
           </div>

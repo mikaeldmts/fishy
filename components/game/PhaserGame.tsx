@@ -335,18 +335,6 @@ export default function PhaserGame({
               ease: "Sine.easeInOut",
             });
 
-            const nameLabel = nickname
-              ? scene.add
-                  .text(playerX, playerY - 58, nickname, {
-                    fontFamily: '"Pixelify Sans", monospace',
-                    fontSize: "13px",
-                    color: "#fdf6e3",
-                  })
-                  .setOrigin(0.5)
-                  .setAlpha(0.9)
-              : null;
-            if (nameLabel) nameLabel.setShadow(1, 2, "#0d1b24", 0, true, true);
-
             /* ---------------- linha + boia animadas ---------------- */
             const rodGfx = scene.add.graphics();
 
@@ -463,24 +451,6 @@ export default function PhaserGame({
               });
             }
 
-            /* ---------------- legendas internas ---------------- */
-            const biomeLabel = scene.add
-              .text(18, 18, mode === "collective" ? "LAGO COLETIVO" : mode === "visit" ? "LAGO VISITADO" : "MEU LAGO", {
-                fontFamily: '"Pixelify Sans", monospace',
-                fontSize: "16px",
-                color: "#fdf6e3",
-              })
-              .setAlpha(0.75);
-            biomeLabel.setShadow(1, 2, "#0d1b24", 0, true, true);
-
-            const levelText = scene.add
-              .text(18, 38, `${bioma.toUpperCase()} · CASA NÍVEL ${levelCasa}`, {
-                fontFamily: '"Pixelify Sans", monospace',
-                fontSize: "11px",
-                color: "#d7f4f9",
-              })
-              .setAlpha(0.7);
-
             /* ---------------- loop ---------------- */
             scene.__fishy = state;
             scene.__fishy.updateVisuals = (time: number) => {
@@ -515,7 +485,6 @@ export default function PhaserGame({
               });
             }
 
-            void levelText;
           },
           update(this: any, time: number) {
             this.__fishy?.updateVisuals?.(time);
@@ -557,7 +526,7 @@ export default function PhaserGame({
 
   if (failed) {
     return (
-      <div className={cn("relative overflow-hidden rounded-pixel border-[3px] border-ink/80", className)}>
+      <div className={cn("relative overflow-hidden rounded-[5px] border-2 border-black/60", className)}>
         <LakeScene variant={mode === "collective" ? "coletivo" : "lago"} level={levelCasa} ghostCount={ghosts.length} />
         <p className="absolute bottom-2 left-2 rounded bg-night/80 px-2 py-1 text-[10px] text-cream">
           Modo ilustração (canvas indisponível neste navegador)
@@ -572,7 +541,7 @@ export default function PhaserGame({
       role="img"
       aria-label={`Lago em pixel art com ${nickname ?? "seu personagem"} pescando`}
       className={cn(
-        "relative aspect-[24/11] w-full overflow-hidden rounded-pixel border-[3px] border-ink/80 bg-night",
+        "relative aspect-[16/9] w-full overflow-hidden rounded-[5px] border-2 border-black/60 bg-night sm:aspect-[24/11]",
         className,
       )}
     />

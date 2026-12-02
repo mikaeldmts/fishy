@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { formatNumber } from "@/lib/utils";
+import { BagIcon, FishIcon, ShellIcon } from "@/components/ui/icons";
 
 export interface InventoryEntry {
   itemId: string;
@@ -94,63 +95,71 @@ export function InventoryModal({
   });
 
   return (
-    <Modal open={open} onClose={onClose} title="Mochila de pesca" size="lg">
+    <Modal open={open} onClose={onClose} title="Mochila de pesca" eyebrow="Acesso rápido" size="lg">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
           {filtros.map((f) => (
             <button
               key={f.id}
               onClick={() => setFiltro(f.id)}
-              className={`pixel-btn pixel-btn-sm ${filtro === f.id ? "pixel-btn-water" : "pixel-btn-ghost"}`}
+              className={`pixel-btn pixel-btn-sm shrink-0 ${filtro === f.id ? "pixel-btn-water" : "pixel-btn-ghost"}`}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 font-display text-xs uppercase tracking-widest text-ink/60">
-          <span>🐚 {formatNumber(conchas)}</span>
-          <span className="text-gold-600">≈ {formatNumber(valorTotal)} vendável</span>
+        <div className="flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.12em] text-ink/55">
+          <span className="inline-flex items-center gap-1">
+            <ShellIcon size={12} className="text-gold-600" /> {formatNumber(conchas)}
+          </span>
+          <span className="inline-flex items-center gap-1 text-gold-600">
+            ≈ {formatNumber(valorTotal)} vendável
+          </span>
         </div>
       </div>
 
       {toast && (
-        <p className="mb-3 rounded-pixel border-2 border-leaf-500/40 bg-leaf-300/20 px-3 py-2 text-sm">{toast}</p>
+        <p role="status" className="mb-3 rounded-md border-2 border-leaf-600/40 bg-leaf-300/30 px-3 py-2 text-sm text-ink/80">
+          {toast}
+        </p>
       )}
 
       {loading ? (
         <p className="py-10 text-center text-sm text-ink/60">Abrindo a mochila…</p>
       ) : filtrados.length === 0 ? (
         <div className="py-10 text-center">
-          <p className="font-display text-lg">Nada aqui ainda.</p>
+          <BagIcon size={28} className="mx-auto text-ink/25" />
+          <p className="mt-2 font-display text-lg text-ink">Nada aqui ainda.</p>
           <p className="mt-1 text-sm text-ink/60">Deixe uma vara na água e volte para coletar.</p>
         </div>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2">
           {filtrados.map((item) => (
-            <li key={item.itemId} className="flex gap-3 rounded-pixel border-2 border-ink/15 bg-white/70 p-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.spriteUrl ?? "/sprites/fish.svg"}
-                alt=""
-                className="image-pixel h-10 w-10 shrink-0 self-start"
-              />
+            <li key={item.itemId} className={`tile rarity-${item.raridade} flex gap-2.5 p-2.5`}>
+              <span className="tile-sprite h-12 w-12" data-rarity={item.raridade}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.spriteUrl ?? "/sprites/fish.svg"}
+                  alt=""
+                  className="image-pixel h-9 w-9"
+                />
+              </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="truncate font-semibold leading-tight">{item.nome}</p>
-                  <span className="font-display text-xs text-ink/50">x{item.quantidade}</span>
+                  <p className="truncate font-display text-[13px] leading-tight text-ink">{item.nome}</p>
+                  <span className="rounded-sm border-2 border-ink/25 bg-white/70 px-1.5 font-display text-[10px] text-ink/60">
+                    x{item.quantidade}
+                  </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Badge rarity={item.raridade}>{item.raridade}</Badge>
-                  <span className="text-[11px] text-ink/50">🐚 {formatNumber(item.precoAtual)} un.</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-ink/55">
+                    <ShellIcon size={11} /> {formatNumber(item.precoAtual)} un.
+                  </span>
                 </div>
                 {item.vendavel && (
                   <div className="mt-2 flex gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => vender(item.itemId, 1)}
-                      loading={busy === item.itemId}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => vender(item.itemId, 1)} loading={busy === item.itemId}>
                       Vender 1
                     </Button>
                     <Button
@@ -158,6 +167,7 @@ export function InventoryModal({
                       variant="gold"
                       onClick={() => vender(item.itemId, item.quantidade)}
                       loading={busy === item.itemId}
+                      icon={<FishIcon size={11} />}
                     >
                       Vender tudo
                     </Button>

@@ -4,10 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import PhaserGame from "./PhaserGame";
+import { Avatar } from "./Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import {
+  ChestIcon,
+  ClockIcon,
+  FishIcon,
+  GemIcon,
+  RodIcon,
+  SparkIcon,
+  TrophyIcon,
+  WavesIcon,
+} from "@/components/ui/icons";
 import { formatNumber } from "@/lib/utils";
 import type { RodOption, BaitOption, SessionView } from "./LakeClient";
 
@@ -43,7 +54,14 @@ export interface CollectiveClientProps {
   membros: CollectiveMemberView[];
   souMembro: boolean;
   minhaContribuicao: number;
-  bonus: { membros: number; descricao: string; raroBonus: number; doubleReward: boolean; bossChance: number; chestFinal: boolean };
+  bonus: {
+    membros: number;
+    descricao: string;
+    raroBonus: number;
+    doubleReward: boolean;
+    bossChance: number;
+    chestFinal: boolean;
+  };
   rods: RodOption[];
   baits: BaitOption[];
   sessions: SessionView[];
@@ -52,10 +70,10 @@ export interface CollectiveClientProps {
 }
 
 const marcos = [
-  { membros: 5, label: "+5% Raro", icone: "🎣" },
-  { membros: 15, label: "Cardume Dourado 2x", icone: "✨" },
-  { membros: 30, label: "Boss do Lago", icone: "🐙" },
-  { membros: 50, label: "Baú Coletivo", icone: "🎁" },
+  { membros: 5, label: "+5% Raro", Icon: FishIcon },
+  { membros: 15, label: "Cardume 2x", Icon: SparkIcon },
+  { membros: 30, label: "Boss do lago", Icon: WavesIcon },
+  { membros: 50, label: "Baú coletivo", Icon: ChestIcon },
 ];
 
 export function CollectiveClient(props: CollectiveClientProps) {
@@ -178,32 +196,40 @@ export function CollectiveClient(props: CollectiveClientProps) {
 
   const totalMembros = props.membros.length;
   const proximoMarco = marcos.find((marco) => totalMembros < marco.membros);
+  const totalAttempts = sessions.reduce((sum, session) => sum + session.attempts, 0);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl">{props.lake?.nome ?? "Lago Coletivo"}</h1>
-          <p className="text-sm text-ink/60">
+          <p className="eyebrow text-water-100/65">Lago coletivo</p>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl leading-tight text-cream sm:text-3xl">
+            {props.lake?.nome ?? "Nenhum lago aberto"}
+            {props.lake?.bossAtivo && <Badge tone="coral">Kraken à vista</Badge>}
+          </h1>
+          <p className="text-xs text-water-100/70">
             {props.lake
-              ? `${props.lake.bioma} · ${totalMembros}/${props.lake.vagasMax} vagas · ${props.lake.status}`
-              : "Nenhum lago aberto agora — a administração abre novos lagos periodicamente."}
+              ? `${props.lake.bioma} · ${totalMembros}/${props.lake.vagasMax} vagas · ${props.lake.status.toLowerCase()}`
+              : "A administração abre novos lagos periodicamente."}
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {props.lake?.buffAtual && <Badge tone="gold">{props.lake.buffAtual}</Badge>}
-          {props.lake?.bossAtivo && <Badge tone="coral">🐙 Kraken à vista</Badge>}
           {props.lake?.endsAt && (
-            <Badge tone="water">
-              termina {new Date(props.lake.endsAt).toLocaleDateString("pt-BR")}
-            </Badge>
+            <span className="pixel-chip">
+              <ClockIcon size={12} /> até {new Date(props.lake.endsAt).toLocaleDateString("pt-BR")}
+            </span>
           )}
+          <span className="pixel-chip">
+            <WavesIcon size={13} /> {totalMembros} pescadores
+          </span>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-        <div className="space-y-3">
-          <div className="relative">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+          <div className="scene-frame">
             <PhaserGame
               mode="collective"
               characterId={props.characterId}
@@ -219,18 +245,48 @@ export function CollectiveClient(props: CollectiveClientProps) {
                 pescando: membro.pescando,
               }))}
             />
-            <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1.5">
+
+            <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+              <span className="nameplate">
+                <WavesIcon size={13} /> {props.lake?.bioma ?? props.bioma}
+              </span>
               <Badge tone="dark">{totalMembros} fantasmas</Badge>
               {props.souMembro && <Badge tone="leaf">você está na beira</Badge>}
             </div>
+
+            {sessions.length > 0 && (
+              <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
+                <div className="hidden rounded-md border-2 border-black/70 bg-[#061117]/85 px-2.5 py-1.5 backdrop-blur-sm sm:block">
+                  <p className="font-display text-[10px] uppercase tracking-[0.16em] text-water-100/70">
+                    sua rede na beira
+                  </p>
+                  <p className="font-display text-sm text-cream">
+                    {formatNumber(totalAttempts)} tentativas prontas
+                  </p>
+                </div>
+                <button
+                  onClick={coletar}
+                  disabled={busy === "coletar" || totalAttempts < 1}
+                  className="pixel-btn pixel-btn-gold"
+                >
+                  <ChestIcon size={15} /> {busy === "coletar" ? "Recolhendo…" : "Coletar tudo"}
+                </button>
+              </div>
+            )}
           </div>
 
-          <Card title="Sua vara na beira" subtitle={`${props.slots} slots · bônus do lago aplicados no servidor`}>
+          <Card
+            title="Sua vara na beira"
+            eyebrow="Preparar a pescaria"
+            icon={<RodIcon size={16} />}
+            subtitle={`${props.slots} slots · bônus do lago aplicados no servidor`}
+            action={totalAttempts > 0 ? <Badge tone="gold">{totalAttempts} prontos</Badge> : null}
+          >
             {props.lake ? (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <label className="block">
-                    <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">Vara</span>
+                    <span className="eyebrow mb-1.5 block text-ink/45">Vara</span>
                     <select className="pixel-input" value={varaId} onChange={(event) => setVaraId(event.target.value)}>
                       {props.rods.map((rod) => (
                         <option key={rod.id} value={rod.id} disabled={!rod.owned}>
@@ -240,7 +296,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     </select>
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">Isca</span>
+                    <span className="eyebrow mb-1.5 block text-ink/45">Isca</span>
                     <select className="pixel-input" value={baitId} onChange={(event) => setBaitId(event.target.value)}>
                       <option value="">Sem isca</option>
                       {props.baits.map((bait) => (
@@ -252,22 +308,17 @@ export function CollectiveClient(props: CollectiveClientProps) {
                   </label>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {!props.souMembro ? (
                     <Button onClick={entrar} loading={busy === "entrar"} variant="gold">
-                      Entrar no lago
+                      <WavesIcon size={14} /> Entrar no lago
                     </Button>
                   ) : (
                     <>
                       <Button onClick={pescar} loading={busy === "pescar"} variant="gold">
                         Pescar aqui
                       </Button>
-                      <Button
-                        onClick={coletar}
-                        loading={busy === "coletar"}
-                        variant="water"
-                        disabled={sessions.length === 0}
-                      >
+                      <Button onClick={coletar} loading={busy === "coletar"} variant="water" disabled={sessions.length === 0}>
                         Coletar
                       </Button>
                       <Button onClick={sair} loading={busy === "sair"} variant="ghost">
@@ -278,21 +329,19 @@ export function CollectiveClient(props: CollectiveClientProps) {
                 </div>
 
                 {eventoTexto && (
-                  <p className="mt-3 rounded-pixel border-2 border-rune-500/30 bg-rune-300/15 px-3 py-2 text-sm italic">
-                    {eventoTexto}
-                  </p>
+                  <p className="rail-card rail-card-rune text-sm italic text-ink/75">{eventoTexto}</p>
                 )}
 
                 {sessions.length > 0 && (
-                  <ul className="mt-3 space-y-2">
+                  <ul className="space-y-2">
                     {sessions.map((session) => (
-                      <li key={session.id} className="rounded-pixel border-2 border-ink/15 bg-white/60 px-3 py-2">
+                      <li key={session.id} className="rail-card">
                         <div className="flex items-center justify-between text-sm">
-                          <span>{session.varaNome}</span>
+                          <span className="font-display text-ink">{session.varaNome}</span>
                           <Badge tone="leaf">{session.attempts} tentativas</Badge>
                         </div>
                         <ProgressBar
-                          className="mt-1"
+                          className="mt-1.5"
                           value={Math.min(100, (session.elapsed / 3600) * 100)}
                           label={`${Math.floor(session.elapsed / 60)} min na água`}
                           tone="water"
@@ -301,7 +350,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     ))}
                   </ul>
                 )}
-              </>
+              </div>
             ) : (
               <p className="text-sm text-ink/60">Assim que um lago abrir, ele aparece aqui com as 50 vagas.</p>
             )}
@@ -309,12 +358,14 @@ export function CollectiveClient(props: CollectiveClientProps) {
 
           <Card
             title="Caldeirão do lago"
+            eyebrow="Contribuição"
+            icon={<ChestIcon size={16} />}
             subtitle="Doar peixe aumenta sua contribuição e o prêmio final em Pérolas"
           >
             {props.souMembro ? (
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-[180px] flex-1">
-                  <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">Peixe/material</span>
+              <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_auto]">
+                <label className="block">
+                  <span className="eyebrow mb-1.5 block text-ink/45">Peixe ou material</span>
                   <select className="pixel-input" value={peixeId} onChange={(event) => setPeixeId(event.target.value)}>
                     {props.peixes.length === 0 && <option value="">Mochila vazia</option>}
                     {props.peixes.map((peixe) => (
@@ -324,8 +375,8 @@ export function CollectiveClient(props: CollectiveClientProps) {
                     ))}
                   </select>
                 </label>
-                <label className="w-24">
-                  <span className="mb-1 block font-display text-[11px] uppercase tracking-widest text-ink/55">Qtd</span>
+                <label className="block">
+                  <span className="eyebrow mb-1.5 block text-ink/45">Qtd</span>
                   <input
                     type="number"
                     min={1}
@@ -336,7 +387,7 @@ export function CollectiveClient(props: CollectiveClientProps) {
                   />
                 </label>
                 <Button variant="wood" onClick={doar} loading={busy === "doar"} disabled={!peixeId}>
-                  Doar ao caldeirão
+                  Doar
                 </Button>
               </div>
             ) : (
@@ -349,13 +400,15 @@ export function CollectiveClient(props: CollectiveClientProps) {
                 return (
                   <div
                     key={marco.membros}
-                    className={`rounded-pixel border-2 px-2 py-2 text-center ${
-                      atingido ? "border-leaf-500/50 bg-leaf-300/25" : "border-ink/10 bg-white/50"
+                    className={`rounded-md border-2 px-2 py-2 text-center ${
+                      atingido
+                        ? "border-leaf-600/50 bg-leaf-300/40"
+                        : "border-ink/15 bg-white/50"
                     }`}
                   >
-                    <p className="text-lg leading-none" aria-hidden>{marco.icone}</p>
-                    <p className="mt-1 font-display text-sm">{marco.membros}</p>
-                    <p className="text-[10px] uppercase tracking-wider text-ink/55">{marco.label}</p>
+                    <marco.Icon size={16} className={`mx-auto ${atingido ? "text-leaf-600" : "text-ink/35"}`} />
+                    <p className="mt-1 font-display text-sm text-ink">{marco.membros}</p>
+                    <p className="text-[9px] uppercase tracking-[0.1em] text-ink/55">{marco.label}</p>
                   </div>
                 );
               })}
@@ -368,51 +421,100 @@ export function CollectiveClient(props: CollectiveClientProps) {
           </Card>
         </div>
 
-        <div className="space-y-4">
-          <Card title="Bônus ativos" subtitle={props.bonus.descricao}>
-            <ul className="space-y-1 text-sm text-ink/70">
-              <li>🎯 +{Math.round(props.bonus.raroBonus * 100)}% Raro</li>
-              <li>✨ Cardume Dourado: {props.bonus.doubleReward ? "ativo (2x)" : "inativo"}</li>
-              <li>🐙 Chance de boss: {Math.round(props.bonus.bossChance * 100)}%</li>
-              <li>🎁 Baú coletivo: {props.bonus.chestFinal ? "garantido" : "a partir de 50"}</li>
+        <aside className="min-w-0 space-y-4">
+          <Card title="Bônus ativos" eyebrow="Calculados no servidor" icon={<SparkIcon size={16} />} subtitle={props.bonus.descricao}>
+            <ul className="space-y-1.5 text-sm text-ink/75">
+              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+                <span className="flex items-center gap-1.5">
+                  <FishIcon size={13} className="text-water-600" /> Raro
+                </span>
+                <strong className="font-display text-water-700">+{Math.round(props.bonus.raroBonus * 100)}%</strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+                <span className="flex items-center gap-1.5">
+                  <SparkIcon size={13} className="text-gold-500" /> Cardume Dourado
+                </span>
+                <strong className="font-display text-gold-600">
+                  {props.bonus.doubleReward ? "2x" : "inativo"}
+                </strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+                <span className="flex items-center gap-1.5">
+                  <WavesIcon size={13} className="text-rune-600" /> Boss
+                </span>
+                <strong className="font-display text-rune-600">
+                  {Math.round(props.bonus.bossChance * 100)}%
+                </strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-md border-2 border-ink/10 bg-white/55 px-2 py-1">
+                <span className="flex items-center gap-1.5">
+                  <ChestIcon size={13} className="text-wood-600" /> Baú coletivo
+                </span>
+                <strong className="font-display text-wood-600">
+                  {props.bonus.chestFinal ? "garantido" : "a partir de 50"}
+                </strong>
+              </li>
             </ul>
-            <p className="mt-2 text-[11px] text-ink/45">
-              Bônus são calculados no backend a cada coleta e não se acumulam entre lagos.
+            <p className="mt-2 text-[11px] leading-relaxed text-ink/45">
+              Bônus são recalculados no backend a cada coleta e não se acumulam entre lagos.
             </p>
           </Card>
 
           <Card
             title="Ranking do lago"
-            subtitle="Contribuição define as Pérolas do encerramento"
+            eyebrow="Contribuição"
+            icon={<TrophyIcon size={16} />}
             action={<Badge tone="water">{totalMembros}</Badge>}
+            subtitle="A contribuição define as Pérolas do encerramento"
           >
             {props.membros.length === 0 ? (
               <p className="text-sm text-ink/60">Ninguém na beira ainda. Seja o primeiro.</p>
             ) : (
               <ol className="space-y-1.5">
                 {props.membros.slice(0, 20).map((membro, index) => (
-                  <li key={membro.userId} className="flex items-center gap-2 text-sm">
-                    <span className="w-5 font-display text-ink/45">{index + 1}</span>
-                    <Link href={`/profile/${membro.nick}`} className="truncate hover:underline">
+                  <li
+                    key={membro.userId}
+                    className={`flex items-center gap-2 rounded-md border-2 px-2 py-1 text-sm ${
+                      membro.nick === props.nick
+                        ? "border-gold-500/60 bg-gold-300/25"
+                        : "border-ink/10 bg-white/50"
+                    }`}
+                  >
+                    <span className="w-4 text-center font-display text-[11px] text-ink/40">{index + 1}</span>
+                    <Avatar characterId={membro.characterId} skinId={membro.skinId} size={22} ring={false} />
+                    <Link href={`/profile/${membro.nick}`} className="min-w-0 flex-1 truncate hover:underline">
                       {membro.nick}
+                      {membro.pescando && <span className="ml-1 text-[10px] text-leaf-600">• na água</span>}
                     </Link>
-                    {membro.nick === props.nick && <Badge tone="leaf">você</Badge>}
-                    <span className="ml-auto font-display text-xs text-gold-600">{formatNumber(membro.contribuicao)}</span>
+                    <span className="font-display text-xs text-gold-600">{formatNumber(membro.contribuicao)}</span>
                   </li>
                 ))}
               </ol>
             )}
             {props.souMembro && (
-              <p className="mt-2 border-t-2 border-ink/10 pt-2 text-xs text-ink/55">
-                Sua contribuição: <strong>{formatNumber(props.minhaContribuicao)}</strong>
+              <p className="mt-2 flex items-center justify-between border-t-2 border-ink/10 pt-2 text-xs text-ink/55">
+                <span>Sua contribuição</span>
+                <strong className="font-display text-ink">{formatNumber(props.minhaContribuicao)}</strong>
               </p>
             )}
           </Card>
-        </div>
+
+          <div className="panel flex items-center justify-between gap-2 px-3 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs text-ink/60">
+              <GemIcon size={13} /> Pérolas vêm de conquistas e do coletivo
+            </span>
+            <Link href="/shop" className="pixel-btn pixel-btn-ghost pixel-btn-sm">
+              Loja
+            </Link>
+          </div>
+        </aside>
       </div>
 
       {toast && (
-        <div className="fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-pixel border-[3px] border-ink bg-cream px-4 py-3 text-sm shadow-pixel md:bottom-6">
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-lg border-[3px] border-ink bg-cream px-4 py-3 text-sm text-ink shadow-[0_6px_0_rgba(8,18,24,.55)] md:bottom-6"
+        >
           {toast}
         </div>
       )}

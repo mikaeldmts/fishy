@@ -5,18 +5,29 @@ import { getSessionUser } from "@/lib/auth";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { BuyButton } from "@/components/game/Actions";
+import { Avatar } from "@/components/game/Avatar";
 import { BIOMES, BIOME_CHANGE_COST, CHARACTERS, CHARACTER_LIST, SKINS } from "@/lib/characters";
 import { HOUSE_LEVELS, getRod, nextHouseUpgrade } from "@/lib/fishing";
 import { maybeRefreshPrices } from "@/lib/economy";
 import { formatNumber } from "@/lib/utils";
+import {
+  CartIcon,
+  FishIcon,
+  GemIcon,
+  RodIcon,
+  ShellIcon,
+  SparkIcon,
+  UserIcon,
+  WavesIcon,
+} from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Loja" };
 
 const grupos = [
-  { tipo: "VARA", titulo: "Varas (velocidade, nunca sorte)" },
-  { tipo: "ISCA", titulo: "Iscas (buff temporário)" },
-  { tipo: "DECORACAO", titulo: "Decorações da casa" },
+  { tipo: "VARA", titulo: "Varas", eyebrow: "Velocidade, nunca sorte", Icon: RodIcon },
+  { tipo: "ISCA", titulo: "Iscas", eyebrow: "Buff de uma pescaria", Icon: FishIcon },
+  { tipo: "DECORACAO", titulo: "Decorações", eyebrow: "Para a casinha", Icon: SparkIcon },
 ] as const;
 
 export default async function ShopPage() {
@@ -39,18 +50,26 @@ export default async function ShopPage() {
   const proximo = nextHouseUpgrade(house?.levelCasa ?? 1);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl">Loja do Velho Pescador</h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink/65">
-            Tudo aqui é pago com Conchas do jogo. Pérolas não são vendidas — só conquistas, eventos e o lago
+          <p className="eyebrow text-water-100/65">Loja do Velho Pescador</p>
+          <h1 className="text-2xl leading-tight text-cream sm:text-3xl">Equipar, decorar e navegar</h1>
+          <p className="max-w-2xl text-xs leading-relaxed text-water-100/70">
+            Tudo é pago com Conchas do jogo. Pérolas não são vendidas — só conquistas, eventos e o lago
             coletivo pagam essa moeda. Skins são apenas estéticas.
           </p>
         </div>
-        <div className="flex gap-2">
-          <span className="pixel-chip border-gold-400/60 bg-gold-300/20">🐚 {formatNumber(user.conchas)}</span>
-          <span className="pixel-chip border-rune-400/60 bg-rune-300/20">💎 {formatNumber(user.perolas)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="pixel-chip border-gold-500/60 bg-gold-300/25">
+            <ShellIcon size={13} /> {formatNumber(user.conchas)}
+          </span>
+          <span className="pixel-chip border-rune-500/50 bg-rune-300/25">
+            <GemIcon size={13} /> {formatNumber(user.perolas)}
+          </span>
+          <Link href="/lake" className="pixel-btn pixel-btn-gold pixel-btn-sm">
+            <FishIcon size={13} /> Meu lago
+          </Link>
         </div>
       </header>
 
@@ -58,42 +77,50 @@ export default async function ShopPage() {
         const lista = items.filter((item) => item.tipo === grupo.tipo);
         if (lista.length === 0) return null;
         return (
-          <Card key={grupo.tipo} title={grupo.titulo}>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <Card
+            key={grupo.tipo}
+            title={grupo.titulo}
+            eyebrow={grupo.eyebrow}
+            icon={<grupo.Icon size={16} />}
+            action={<Badge tone="neutral">{lista.length}</Badge>}
+          >
+            <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {lista.map((item) => {
                 const preco = item.marketPrice?.precoAtual ?? item.precoBase;
                 const quantidade = owned.get(item.id) ?? 0;
                 const jaTemVara = item.tipo === "VARA" && quantidade > 0;
                 return (
-                  <li key={item.id} className="flex flex-col rounded-pixel border-2 border-ink/15 bg-white/70 p-3">
-                    <div className="flex items-start gap-2">
+                  <li key={item.id} className={`tile rarity-${item.raridade} flex gap-2.5 p-2.5`}>
+                    <span className="tile-sprite h-12 w-12" data-rarity={item.raridade}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={item.spriteUrl ?? "/sprites/rod.svg"}
                         alt=""
-                        className="image-pixel h-10 w-10 shrink-0"
+                        className="image-pixel h-9 w-9"
                       />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-display text-sm">{item.nome}</p>
-                        <p className="text-[11px] leading-snug text-ink/60">{item.descricao}</p>
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="truncate font-display text-[13px] leading-tight text-ink">{item.nome}</p>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-display text-[11px] text-gold-600">
+                          <ShellIcon size={11} /> {preco === 0 ? "grátis" : formatNumber(preco)}
+                        </span>
                       </div>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <Badge rarity={item.raridade}>{item.raridade}</Badge>
-                      <span className="font-display text-xs text-gold-600">
-                        {preco === 0 ? "grátis" : `${formatNumber(preco)} 🐚`}
-                      </span>
-                    </div>
-                    <div className="mt-auto flex items-end justify-between gap-2">
-                      <span className="text-[10px] uppercase tracking-widest text-ink/40">
-                        {quantidade > 0 ? `você tem ${quantidade}` : "não possui"}
-                      </span>
-                      <BuyButton
-                        type="item"
-                        id={item.id}
-                        label={jaTemVara ? "Já tem" : "Comprar"}
-                        disabled={jaTemVara}
-                      />
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink/60">{item.descricao}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <Badge rarity={item.raridade}>{item.raridade}</Badge>
+                        <span className="text-[10px] uppercase tracking-[0.1em] text-ink/40">
+                          {quantidade > 0 ? `tem ${quantidade}` : "não possui"}
+                        </span>
+                        <div className="ml-auto">
+                          <BuyButton
+                            type="item"
+                            id={item.id}
+                            label={jaTemVara ? "Já tem" : "Comprar"}
+                            disabled={jaTemVara}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </li>
                 );
@@ -103,21 +130,26 @@ export default async function ShopPage() {
         );
       })}
 
-      <Card title="Skins (100% estética)" subtitle="Partículas e cores diferentes no Phaser — zero vantagem">
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <Card
+        title="Skins"
+        eyebrow="100% estética · zero vantagem"
+        icon={<SparkIcon size={16} />}
+        action={<Badge tone="water">{SKINS.length}</Badge>}
+      >
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {SKINS.map((skin) => {
             const desbloqueada = skin.custoConchas === 0 || user.unlockedSkins.includes(skin.id);
             const equipada = user.skinId === skin.id;
             return (
-              <li key={skin.id} className="rounded-pixel border-2 border-ink/15 bg-white/70 p-3">
+              <li key={skin.id} className="tile flex flex-col p-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-display text-sm">{skin.nome}</p>
-                  <Badge tone={equipada ? "leaf" : "neutral"}>
-                    {equipada ? "equipada" : desbloqueada ? "liberada" : `${formatNumber(skin.custoConchas)} 🐚`}
+                  <p className="font-display text-[13px] text-ink">{skin.nome}</p>
+                  <Badge tone={equipada ? "leaf" : desbloqueada ? "water" : "gold"}>
+                    {equipada ? "em uso" : desbloqueada ? "liberada" : `${formatNumber(skin.custoConchas)}`}
                   </Badge>
                 </div>
-                <p className="mt-1 text-[11px] text-ink/60">{skin.descricao}</p>
-                <p className="mt-1 text-[10px] uppercase tracking-widest text-ink/40">
+                <p className="mt-1 text-[11px] leading-snug text-ink/60">{skin.descricao}</p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.14em] text-ink/35">
                   partículas: {skin.particulas} · sem bônus
                 </p>
                 <BuyButton
@@ -133,52 +165,77 @@ export default async function ShopPage() {
         </ul>
       </Card>
 
-      <Card title="Personagens" subtitle="Laterais: cada um troca algo por outra coisa">
-        <ul className="grid gap-2 sm:grid-cols-2">
+      <Card
+        title="Personagens"
+        eyebrow="Cada um troca algo por outra coisa"
+        icon={<UserIcon size={16} />}
+        action={<Badge tone="neutral">{CHARACTER_LIST.length}</Badge>}
+      >
+        <ul className="grid gap-2.5 sm:grid-cols-2">
           {CHARACTER_LIST.map((character) => {
             const desbloqueado = character.id === "lira" || user.unlockedCharacters.includes(character.id);
             const equipado = user.characterId === character.id;
             return (
-              <li key={character.id} className="rounded-pixel border-2 border-ink/15 bg-white/70 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-display text-base">{character.nome}</p>
-                    <p className="text-[10px] uppercase tracking-widest text-ink/45">{character.titulo}</p>
+              <li key={character.id} className="tile flex gap-2.5 p-2.5">
+                <Avatar characterId={character.id} skinId={user.skinId} size={44} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-[13px] text-ink">{character.nome}</p>
+                      <p className="text-[9px] uppercase tracking-[0.14em] text-ink/40">{character.titulo}</p>
+                    </div>
+                    <Badge tone={equipado ? "leaf" : desbloqueado ? "water" : "gold"}>
+                      {equipado
+                        ? "equipado"
+                        : desbloqueado
+                          ? "liberado"
+                          : `${formatNumber(character.custoConchas)}`}
+                    </Badge>
                   </div>
-                  <Badge tone={equipado ? "leaf" : desbloqueado ? "water" : "gold"}>
-                    {equipado ? "equipado" : desbloqueado ? "liberado" : `${formatNumber(character.custoConchas)} 🐚`}
-                  </Badge>
+                  <p className="mt-1 text-[11px] leading-snug text-ink/65">{character.resumo}</p>
+                  <p className="mt-0.5 text-[10px] leading-snug text-ink/45">{character.tradeoff}</p>
+                  <BuyButton
+                    type="character"
+                    id={character.id}
+                    label={equipado ? "Em uso" : desbloqueado ? "Equipar" : "Desbloquear"}
+                    variant={equipado ? "ghost" : "gold"}
+                    disabled={equipado}
+                  />
                 </div>
-                <p className="mt-1 text-xs text-ink/65">{character.descricao}</p>
-                <p className="mt-1 text-[11px] text-ink/50">{character.resumo} · {character.tradeoff}</p>
-                <BuyButton
-                  type="character"
-                  id={character.id}
-                  label={equipado ? "Em uso" : desbloqueado ? "Equipar" : "Desbloquear"}
-                  variant={equipado ? "ghost" : "gold"}
-                  disabled={equipado}
-                />
               </li>
             );
           })}
         </ul>
       </Card>
 
-      <Card title="Biomas do lago" subtitle={`Liberado no Chalé (nível 3) · troca custa ${formatNumber(BIOME_CHANGE_COST)} Conchas`}>
-        <ul className="grid gap-2 sm:grid-cols-3">
+      <Card
+        title="Biomas do lago"
+        eyebrow={`Liberado no Chalé (nível 3) · troca custa ${formatNumber(BIOME_CHANGE_COST)}`}
+        icon={<WavesIcon size={16} />}
+      >
+        <ul className="grid gap-2.5 sm:grid-cols-3">
           {BIOMES.map((biome) => {
             const atual = house?.bioma === biome.id;
             const liberado = (house?.levelCasa ?? 1) >= 3;
             return (
-              <li key={biome.id} className="rounded-pixel border-2 border-ink/15 bg-white/70 p-3">
+              <li key={biome.id} className="tile p-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-sm">{biome.nome}</p>
-                  {atual && <Badge tone="leaf">atual</Badge>}
+                  <p className="font-display text-[13px] text-ink">{biome.nome}</p>
+                  <span
+                    className="h-4 w-4 rounded-sm border-2 border-ink/70"
+                    style={{ background: `linear-gradient(180deg, ${biome.cor}, ${biome.corAgua})` }}
+                    aria-hidden
+                  />
                 </div>
-                <p className="mt-1 text-[11px] text-ink/60">{biome.descricao}</p>
-                <p className="mt-1 text-[10px] uppercase tracking-widest text-ink/40">
+                <p className="mt-1 text-[11px] leading-snug text-ink/60">{biome.descricao}</p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.12em] text-ink/35">
                   exclusivos: {biome.exclusivos.join(", ")}
                 </p>
+                {atual && (
+                  <p className="mt-1">
+                    <Badge tone="leaf">pescando aqui</Badge>
+                  </p>
+                )}
                 <BuyButton
                   type="biome"
                   id={biome.id}
@@ -192,9 +249,13 @@ export default async function ShopPage() {
         </ul>
       </Card>
 
-      <Card title="Sua casa" subtitle={HOUSE_LEVELS.find((level) => level.level === (house?.levelCasa ?? 1))?.nome}>
+      <Card title="Sua casa" eyebrow={HOUSE_LEVELS.find((level) => level.level === (house?.levelCasa ?? 1))?.nome} icon={<CartIcon size={16} />}>
         <p className="text-sm text-ink/70">
-          Melhorias de casa ficam na página do lago: {proximo ? `${proximo.nome} por ${formatNumber(proximo.custoConchas)} Conchas + materiais` : "você já tem o Santuário Lendário"}.
+          Melhorias de casa ficam na página do lago:{" "}
+          {proximo
+            ? `${proximo.nome} por ${formatNumber(proximo.custoConchas)} Conchas + materiais`
+            : "você já tem o Santuário Lendário"}
+          .
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Link href="/lake" className="pixel-btn pixel-btn-water pixel-btn-sm">
@@ -204,10 +265,12 @@ export default async function ShopPage() {
             Vender peixes
           </Link>
           <span className="pixel-chip">
-            Vara equipada: {getRod(user.equippedRodId).nome}
+            <RodIcon size={12} /> {getRod(user.equippedRodId).nome}
           </span>
           {user.characterId && CHARACTERS[user.characterId as keyof typeof CHARACTERS] && (
-            <span className="pixel-chip">Personagem: {CHARACTERS[user.characterId as keyof typeof CHARACTERS].nome}</span>
+            <span className="pixel-chip">
+              <UserIcon size={12} /> {CHARACTERS[user.characterId as keyof typeof CHARACTERS].nome}
+            </span>
           )}
         </div>
       </Card>

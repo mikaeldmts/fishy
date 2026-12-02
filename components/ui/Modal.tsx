@@ -8,6 +8,7 @@ export function Modal({
   open,
   onClose,
   title,
+  eyebrow,
   children,
   footer,
   size = "md",
@@ -15,6 +16,7 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  eyebrow?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
@@ -51,28 +53,29 @@ export function Modal({
       <button
         aria-label="Fechar"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-night/70 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-[#04100f]/80 backdrop-blur-[3px]"
       />
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          "pixel-panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none sm:rounded-pixel",
+          "panel relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none sm:rounded-[10px]",
           sizes[size],
         )}
       >
-        <header className="flex items-center justify-between gap-3 border-b-[3px] border-ink/20 bg-sand-200/70 px-4 py-3">
-          <h2 className="font-display text-lg">{title}</h2>
-          <button
-            onClick={onClose}
-            className="pixel-btn pixel-btn-ghost pixel-btn-sm"
-            aria-label="Fechar modal"
-          >
+        <header className="panel-head shrink-0 px-4 py-3">
+          <div className="min-w-0">
+            <p className="eyebrow text-gold-200/80">{eyebrow ?? "Fishy"}</p>
+            <h2 className="truncate font-display text-lg leading-tight text-cream">{title}</h2>
+          </div>
+          <button onClick={onClose} className="pixel-btn pixel-btn-ghost pixel-btn-sm" aria-label="Fechar modal">
             ✕
           </button>
         </header>
         <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4">{children}</div>
-        {footer && <footer className="border-t-[3px] border-ink/15 bg-sand-200/40 px-4 py-3">{footer}</footer>}
+        {footer && (
+          <footer className="shrink-0 border-t-[3px] border-ink/15 bg-sand-200/45 px-4 py-3">{footer}</footer>
+        )}
       </div>
     </div>,
     document.body,

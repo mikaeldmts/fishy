@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
 import { HUD } from "@/components/game/HUD";
+import { BrandMark } from "@/components/ui/icons";
 import { xpForNextLevel } from "@/lib/fishing";
 
 export const dynamic = "force-dynamic";
@@ -10,23 +11,23 @@ export default async function GameLayout({ children }: { children: React.ReactNo
 
   if (!user) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <header className="border-b-[3px] border-ink/20 bg-sand-100/95">
+      <div className="game-shell flex min-h-screen flex-col">
+        <header className="relative z-20 border-b-[3px] border-black/70 bg-[linear-gradient(180deg,#153b48,#0b222c)]">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 font-display text-xl">
-              <span aria-hidden>🎣</span> Fishy
+            <Link href="/" className="flex items-center gap-2 font-display text-lg text-cream">
+              <BrandMark size={34} /> FISHY
             </Link>
             <div className="flex items-center gap-2">
               <Link href="/ranking" className="pixel-btn pixel-btn-ghost pixel-btn-sm">
                 Ranking
               </Link>
-              <Link href="/sign-in" className="pixel-btn pixel-btn-water pixel-btn-sm">
+              <Link href="/sign-in" className="pixel-btn pixel-btn-gold pixel-btn-sm">
                 Entrar para jogar
               </Link>
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-5">{children}</main>
+        <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-5">{children}</main>
       </div>
     );
   }
@@ -34,7 +35,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
   const xp = xpForNextLevel(user.xp);
 
   return (
-    <div className="flex min-h-screen flex-col pb-16 md:pb-0">
+    <div className="game-shell flex min-h-screen flex-col">
       <HUD
         nick={user.nick}
         conchas={user.conchas}
@@ -43,8 +44,12 @@ export default async function GameLayout({ children }: { children: React.ReactNo
         xpPct={xp.pct}
         xpFalta={xp.falta}
         isAdmin={user.role === "ADMIN"}
+        characterId={user.characterId}
+        skinId={user.skinId}
       />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-5 sm:py-6">{children}</main>
+      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8 sm:pt-6">
+        {children}
+      </main>
     </div>
   );
 }

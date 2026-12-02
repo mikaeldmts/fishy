@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Variant = "primary" | "gold" | "water" | "wood" | "ghost" | "danger" | "rune";
@@ -17,6 +17,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: "sm" | "md" | "lg";
   loading?: boolean;
+  icon?: ReactNode;
 }
 
 export function Button({
@@ -26,6 +27,7 @@ export function Button({
   className,
   children,
   disabled,
+  icon,
   ...props
 }: ButtonProps) {
   return (
@@ -34,13 +36,25 @@ export function Button({
         "pixel-btn",
         variants[variant],
         size === "sm" && "pixel-btn-sm",
-        size === "lg" && "px-6 py-3 text-base",
+        size === "lg" && "pixel-btn-lg",
         className,
       )}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <span className="animate-pulse">...</span> : children}
+      {loading ? (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2 w-2 animate-pulse rounded-sm bg-current" />
+          <span className="inline-block h-2 w-2 animate-pulse rounded-sm bg-current [animation-delay:120ms]" />
+          <span className="inline-block h-2 w-2 animate-pulse rounded-sm bg-current [animation-delay:240ms]" />
+        </span>
+      ) : (
+        <>
+          {icon}
+          {children}
+        </>
+      )}
     </button>
   );
 }

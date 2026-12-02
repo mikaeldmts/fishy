@@ -7,15 +7,16 @@ import { Card } from "@/components/ui/Card";
 import { SellButtons } from "@/components/game/Actions";
 import { dynamicPrice, maybeRefreshPrices } from "@/lib/economy";
 import { formatNumber } from "@/lib/utils";
+import { BagIcon, FishIcon, GemIcon, ShellIcon, ChestIcon, RodIcon } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inventário" };
 
 const grupos = [
-  { titulo: "Peixes", tipos: ["PEIXE"], vende: true },
-  { titulo: "Tesouros", tipos: ["TESOURO"], vende: true },
-  { titulo: "Materiais de construção", tipos: ["MATERIAL"], vende: true },
-  { titulo: "Equipamentos e cosméticos", tipos: ["VARA", "ISCA", "SKIN", "DECORACAO"], vende: false },
+  { titulo: "Peixes", tipos: ["PEIXE"], vende: true, Icon: FishIcon },
+  { titulo: "Tesouros", tipos: ["TESOURO"], vende: true, Icon: ChestIcon },
+  { titulo: "Materiais de construção", tipos: ["MATERIAL"], vende: true, Icon: RodIcon },
+  { titulo: "Equipamentos e cosméticos", tipos: ["VARA", "ISCA", "SKIN", "DECORACAO"], vende: false, Icon: BagIcon },
 ];
 
 export default async function InventoryPage() {
@@ -44,27 +45,39 @@ export default async function InventoryPage() {
     .filter((entry) => ["PEIXE", "TESOURO", "MATERIAL"].includes(entry.item.tipo))
     .reduce((sum, entry) => sum + entry.precoAtual * entry.quantidade, 0);
 
+  const totalItens = items.reduce((sum, entry) => sum + entry.quantidade, 0);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl">Mochila de pesca</h1>
-          <p className="mt-1 text-sm text-ink/65">
-            Vender usa o preço dinâmico do mercado: muita oferta derruba o valor, demanda alta sobe.
+          <p className="eyebrow text-water-100/65">Sua produção</p>
+          <h1 className="text-2xl leading-tight text-cream sm:text-3xl">Mochila de pesca</h1>
+          <p className="max-w-xl text-xs leading-relaxed text-water-100/70">
+            O preço é dinâmico: muita oferta derruba o valor, demanda alta sobe. Venda no momento certo.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="pixel-chip border-gold-400/60 bg-gold-300/20">🐚 {formatNumber(user.conchas)}</span>
-          <span className="pixel-chip border-rune-400/60 bg-rune-300/20">💎 {formatNumber(user.perolas)}</span>
-          <span className="pixel-chip">vendável: {formatNumber(valorTotal)} 🐚</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="pixel-chip">
+            <FishIcon size={13} /> {formatNumber(totalItens)} itens
+          </span>
+          <span className="pixel-chip border-gold-500/60 bg-gold-300/25">
+            <ShellIcon size={13} /> {formatNumber(user.conchas)}
+          </span>
+          <span className="pixel-chip border-rune-500/50 bg-rune-300/25">
+            <GemIcon size={13} /> {formatNumber(user.perolas)}
+          </span>
+          <span className="pixel-chip">
+            <ShellIcon size={13} /> {formatNumber(valorTotal)} vendável
+          </span>
         </div>
       </header>
 
       {items.length === 0 && (
-        <Card title="Mochila vazia">
+        <Card title="Mochila vazia" eyebrow="Nada pescado ainda" icon={<BagIcon size={16} />}>
           <p className="text-sm text-ink/70">Deixe uma vara na água e volte em alguns minutos.</p>
           <Link href="/lake" className="pixel-btn pixel-btn-gold pixel-btn-sm mt-3 inline-flex">
-            Pescar agora
+            <FishIcon size={13} /> Pescar agora
           </Link>
         </Card>
       )}
@@ -73,29 +86,50 @@ export default async function InventoryPage() {
         const lista = items.filter((entry) => grupo.tipos.includes(entry.item.tipo));
         if (lista.length === 0) return null;
         return (
-          <Card key={grupo.titulo} title={grupo.titulo} subtitle={`${lista.length} tipos`}>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <Card
+            key={grupo.titulo}
+            title={grupo.titulo}
+            eyebrow={`${lista.length} ${lista.length === 1 ? "tipo" : "tipos"}`}
+            icon={<grupo.Icon size={16} />}
+            action={
+              <Badge tone="neutral">
+                <BagIcon size={11} /> {formatNumber(lista.reduce((sum, e) => sum + e.quantidade, 0))}
+              </Badge>
+            }
+          >
+            <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {lista.map((entry) => (
-                <li key={entry.itemId} className="flex gap-3 rounded-pixel border-2 border-ink/15 bg-white/70 p-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={entry.item.spriteUrl ?? "/sprites/fish.svg"}
-                    alt=""
-                    className="image-pixel h-11 w-11 shrink-0"
-                  />
+                <li
+                  key={entry.itemId}
+                  className={`tile rarity-${entry.item.raridade} flex gap-2.5 p-2.5`}
+                >
+                  <span className="tile-sprite h-12 w-12" data-rarity={entry.item.raridade}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={entry.item.spriteUrl ?? "/sprites/fish.svg"}
+                      alt=""
+                      className="image-pixel h-9 w-9"
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate font-display text-sm">{entry.item.nome}</p>
-                      <span className="font-display text-xs text-ink/50">x{entry.quantidade}</span>
+                      <p className="truncate font-display text-[13px] leading-tight text-ink">
+                        {entry.item.nome}
+                      </p>
+                      <span className="rounded-sm border-2 border-ink/25 bg-white/70 px-1.5 font-display text-[10px] text-ink/60">
+                        x{entry.quantidade}
+                      </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Badge rarity={entry.item.raridade}>{entry.item.raridade}</Badge>
-                      <span className="text-[11px] text-ink/55">🐚 {formatNumber(entry.precoAtual)} un.</span>
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ink/55">
+                        <ShellIcon size={11} /> {formatNumber(entry.precoAtual)} un.
+                      </span>
                     </div>
                     {grupo.vende ? (
                       <SellButtons itemId={entry.itemId} quantidade={entry.quantidade} />
                     ) : (
-                      <p className="mt-1 text-[10px] uppercase tracking-widest text-ink/40">não vendável</p>
+                      <p className="mt-1.5 text-[9px] uppercase tracking-[0.14em] text-ink/35">não vendável</p>
                     )}
                   </div>
                 </li>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, type ButtonProps } from "@/components/ui/Button";
+import { CartIcon, ShellIcon } from "@/components/ui/icons";
 
 async function post(url: string, body: unknown) {
   const response = await fetch(url, {
@@ -48,10 +49,10 @@ export function BuyButton({
 
   return (
     <div className="mt-2">
-      <Button size={size} variant={variant} onClick={buy} loading={loading} disabled={disabled}>
+      <Button size={size} variant={variant} onClick={buy} loading={loading} disabled={disabled} icon={<CartIcon size={12} />}>
         {label}
       </Button>
-      {message && <p className="mt-1 text-[11px] text-ink/60">{message}</p>}
+      {message && <p className="mt-1 text-[11px] leading-snug text-ink/60">{message}</p>}
     </div>
   );
 }
@@ -81,11 +82,17 @@ export function SellButtons({ itemId, quantidade }: { itemId: string; quantidade
         <Button size="sm" variant="ghost" onClick={() => sell(1)} loading={loading}>
           Vender 1
         </Button>
-        <Button size="sm" variant="gold" onClick={() => sell(quantidade)} loading={loading}>
+        <Button
+          size="sm"
+          variant="gold"
+          onClick={() => sell(quantidade)}
+          loading={loading}
+          icon={<ShellIcon size={11} />}
+        >
           Vender {quantidade > 1 ? "tudo" : ""}
         </Button>
       </div>
-      {message && <p className="mt-1 text-[11px] text-ink/60">{message}</p>}
+      {message && <p className="mt-1 text-[11px] leading-snug text-ink/60">{message}</p>}
     </div>
   );
 }
