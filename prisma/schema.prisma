@@ -1,0 +1,284 @@
+// Fishy — schema do banco (Neon PostgreSQL)
+// DATABASE_URL (pooled) é usada pela aplicação.
+// DATABASE_URL_UNPOOLED é usada para migrations e seed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Rarity {
+  COMUM
+  RARO
+  EPICO
+  LENDARIO
+  MITICO
+}
+
+enum ItemType {
+  PEIXE
+  TESOURO
+  MATERIAL
+  VARA
+  ISCA
+  SKIN
+  DECORACAO
+}
+
+enum LakeStatus {
+  ABERTO
+  FECHADO
+  ENCERRADO
+}
+
+enum FishingLocal {
+  PROPRIO
+  COLETIVO
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  clerkId            String    @unique
+  nick               String    @unique
+  avatarUrl          String?
+  characterId        String    @default("lira")
+  skinId             String    @default("clasico")
+  unlockedCharacters String[]  @default([])
+  unlockedSkins      String[]  @default(["clasico"])
+  equippedRodId      String?   @default("vara-bambu")
+  conchas            Int       @default(250)
+  perolas            Int       @default(0)
+  xp                 Int       @default(0)
+  level              Int       @default(1)
+  role               Role      @default(USER)
+  isBanned           Boolean   @default(false)
+  streakDays         Int       @default(0)
+  lastSeenAt         DateTime  @default(now())
+  lastCollectedAt    DateTime?
+  createdAt          DateTime  @default(now())
+
+  house             House?
+  inventory         Inventory[]
+  sessions          FishingSession[]
+  achievements      UserAchievement[]
+  visitsMade        Visit[]            @relation("VisitVisitor")
+  visitsReceived    Visit[]            @relation("VisitVisited")
+  collectiveMembers CollectiveMember[]
+  catches           CatchLog[]
+  adminLogs         AdminLog[]
+
+  @@index([conchas(sort: Desc)])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model House {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  levelCasa  Int      @default(1)
+  levelLago  Int      @default(1)
+  bioma      String   @default("Floresta")
+  decoracoes Json     @default("[]")
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("houses")
+}
+
+model Item {
+  id          String   @id
+  nome        String
+  descricao   String
+  raridade    Rarity
+  tipo        ItemType
+  precoBase   Int
+  spriteUrl   String?
+  bioma       String   @default("TODOS")
+  isActive    Boolean  @default(true)
+  isGenerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  inventory   Inventory[]
+  marketPrice MarketPrice?
+  catches     CatchLog[]
+
+  @@index([raridade, tipo])
+  @@map("items")
+}
+
+model Inventory {
+  id         String   @id @default(cuid())
+  userId     String
+  itemId     String
+  quantidade Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@map("inventory")
+}
+
+model MarketPrice {
+  id         String   @id @default(cuid())
+  itemId     String   @unique
+  precoAtual Int
+  oferta24h  Int      @default(0)
+  demanda24h Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@map("market_prices")
+}
+
+model Achievement {
+  id                String @id
+  nome              String
+  descricao         String
+  condicao          String
+  recompensaPerolas Int    @default(2)
+
+  users UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+model Visit {
+  id        String   @id @default(cuid())
+  visitorId String
+  visitedId String
+  presente  String?
+  createdAt DateTime @default(now())
+
+  visitor User @relation("VisitVisitor", fields: [visitorId], references: [id], onDelete: Cascade)
+  visited User @relation("VisitVisited", fields: [visitedId], references: [id], onDelete: Cascade)
+
+  @@index([visitedId, createdAt])
+  @@map("visits")
+}
+
+model CollectiveLake {
+  id        String     @id @default(cuid())
+  nome      String
+  bioma     String     @default("Floresta")
+  vagasMax  Int        @default(50)
+  status    LakeStatus @default(ABERTO)
+  buffAtual String?
+  bossAtivo Boolean    @default(false)
+  endsAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  members  CollectiveMember[]
+  sessions FishingSession[]
+
+  @@map("collective_lakes")
+}
+
+model CollectiveMember {
+  id           String   @id @default(cuid())
+  lakeId       String
+  userId       String
+  contribuicao Int      @default(0)
+  spot         Int?
+  joinedAt     DateTime @default(now())
+
+  lake CollectiveLake @relation(fields: [lakeId], references: [id], onDelete: Cascade)
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lakeId, userId])
+  @@index([lakeId, contribuicao(sort: Desc)])
+  @@map("collective_members")
+}
+
+model FishingSession {
+  id          String       @id @default(cuid())
+  userId      String
+  local       FishingLocal
+  lakeId      String?
+  varaId      String
+  baitId      String?
+  startedAt   DateTime     @default(now())
+  isActive    Boolean      @default(true)
+  collectedAt DateTime?
+  attempts    Int?
+  rewards     Json?
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lake CollectiveLake? @relation(fields: [lakeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@map("fishing_sessions")
+}
+
+model CatchLog {
+  id        String   @id @default(cuid())
+  userId    String
+  itemId    String
+  raridade  Rarity
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([raridade, createdAt])
+  @@index([userId, createdAt])
+  @@map("catch_logs")
+}
+
+model AdminLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  acao      String
+  detalhes  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("admin_logs")
+}
+
+model AiCache {
+  id        String   @id @default(cuid())
+  chave     String   @unique
+  tipo      String
+  texto     String
+  modelo    String?
+  createdAt DateTime @default(now())
+
+  @@map("ai_cache")
+}
+
+model EconomyState {
+  id         String   @id @default("global")
+  isPaused   Boolean  @default(false)
+  lastUpdate DateTime @default(now())
+
+  @@map("economy_state")
+}
