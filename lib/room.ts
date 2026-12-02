@@ -207,5 +207,5 @@ export type LookLike = {
   shirt: number;
   pants: number;
   shoes: number;
-  style: "short" | "long" | "cap";
+  style: "short" | "long" | "cap" | "bangs";
 };

@@ -4,7 +4,7 @@ export type Look = {
   shirt: number;
   pants: number;
   shoes: number;
-  style: "short" | "long" | "cap";
+  style: "short" | "long" | "cap" | "bangs";
 };
 
 export const SKIN_TONES = ["#f7cba9", "#eab68f", "#d79a6c", "#b97b4e", "#8d5a35", "#5f3a22"];
@@ -48,7 +48,7 @@ export function lookFromUsername(username: string): Look {
     h ^= h << 5;
     return Math.abs(h);
   };
-  const styles: Look["style"][] = ["short", "long", "cap"];
+  const styles: Look["style"][] = ["short", "long", "cap", "bangs"];
   return {
     skin: next() % SKIN_TONES.length,
     hair: next() % HAIR_COLORS.length,

@@ -535,6 +535,7 @@ export default function Game({ me }: { me: Me }) {
     depth: ownPos.x + ownPos.y,
     walking: ownPos.walking,
     flip: ownPos.flip,
+    phase: (nowPerf % 520) / 520,
     state: stateRef.current,
     bubble:
       ownBubble && ownBubbleAge < BUBBLE_MS
@@ -567,6 +568,7 @@ export default function Game({ me }: { me: Me }) {
       depth: position.x + position.y,
       walking: position.walking,
       flip: position.flip,
+      phase: (nowPerf % 520) / 520,
       state: peer.state,
       bubble:
         peer.chat && chatAge < BUBBLE_MS
@@ -613,6 +615,18 @@ export default function Game({ me }: { me: Me }) {
           <div className="stage-inner">
             <RoomStatic onTileClick={handleTileClick} />
             <Entities actors={actors} furniture={furnitureNodes} />
+          </div>
+
+          <div className="room-badge">
+            <span className="room-badge-ico" aria-hidden>
+              <svg viewBox="0 0 16 16" width="16" height="16">
+                <path d="M8 1 L15 7 L13 7 L13 14 L10 14 L10 9 L6 9 L6 14 L3 14 L3 7 L1 7 Z" fill="#ffd479" stroke="#3a2410" strokeWidth="1" />
+              </svg>
+            </span>
+            <span className="room-badge-text">
+              <strong>Lago dos Pinheiros</strong>
+              <em>Sala pública · pescaria</em>
+            </span>
           </div>
 
           {toast ? (

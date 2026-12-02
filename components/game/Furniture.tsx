@@ -14,7 +14,11 @@ export type FurnitureType =
   | "reeds"
   | "lily"
   | "buoy"
-  | "bench";
+  | "bench"
+  | "firepit"
+  | "picnic"
+  | "stump"
+  | "duck";
 
 export type FurnitureSpec = {
   type: FurnitureType;
@@ -36,6 +40,10 @@ export const FURNITURE: FurnitureSpec[] = [
   { type: "lily", x: 4, y: 8 },
   { type: "boat", x: 2, y: 8 },
   { type: "buoy", x: 5, y: 9 },
+  { type: "firepit", x: 12, y: 9 },
+  { type: "picnic", x: 10, y: 9 },
+  { type: "stump", x: 12, y: 5 },
+  { type: "duck", x: 6, y: 10 },
 ];
 
 function IsoBox({
@@ -233,6 +241,77 @@ export function FurnitureItem({ type, x, y }: FurnitureSpec) {
             <rect x="-2" y="1" width="4" height="10" />
             <rect x="17" y="-9" width="4" height="10" />
           </g>
+        </g>
+      )}
+
+      {type === "picnic" && (
+        <g>
+          <polygon points="0,-18 40,-8 0,2 -40,-8" fill="#e8e0cc" />
+          <g fill="#c9433f" opacity="0.85">
+            <polygon points="0,-18 13,-14.8 0,-11.6 -13,-14.8" />
+            <polygon points="-26,-11.5 -13,-8.3 -26,-5.1 -39,-8.3" />
+            <polygon points="13,-8.3 26,-5.1 13,-1.9 0,-5.1" />
+          </g>
+          <polygon points="0,-18 40,-8 0,2 -40,-8" fill="none" stroke="#b9ab8c" strokeWidth="1.4" />
+          <g transform="translate(0 -20)">
+            <path d="M-9,0 L9,0 L6,-12 L-6,-12 Z" fill="#a9743f" />
+            <path d="M-9,0 L9,0 L8,-3 L-8,-3 Z" fill="#8a5a2c" />
+            <path d="M-7,-12 Q0,-24 7,-12" stroke="#8a5a2c" strokeWidth="2" fill="none" />
+          </g>
+        </g>
+      )}
+
+      {type === "firepit" && (
+        <g>
+          <ellipse cx="0" cy="2" rx="24" ry="10" fill="#0a1a29" opacity="0.25" />
+          <g fill="#8b8f93">
+            <ellipse cx="-15" cy="-2" rx="7" ry="5" />
+            <ellipse cx="-6" cy="-7" rx="6" ry="4.5" />
+            <ellipse cx="5" cy="-8" rx="6" ry="4.5" />
+            <ellipse cx="14" cy="-3" rx="7" ry="5" />
+            <ellipse cx="0" cy="1" rx="6" ry="4" />
+          </g>
+          <g fill="#a6aaa9">
+            <ellipse cx="-14" cy="-4" rx="3" ry="2" />
+            <ellipse cx="5" cy="-9.5" rx="2.5" ry="1.6" />
+          </g>
+          <g fill="#5b3a1c">
+            <path d="M-11,-6 L11,-2 L11,1 L-11,-3 Z" />
+            <path d="M-9,0 L9,-5 L9,-2 L-9,3 Z" />
+          </g>
+          <g className="firepit-flame">
+            <path d="M0,-6 Q7,-13 4,-21 Q11,-16 10,-8 Q6,-2 0,-6 Z" fill="#ff9328" />
+            <path d="M0,-6 Q5,-12 2,-17 Q7,-13 6,-8 Q3,-4 0,-6 Z" fill="#ffd166" />
+            <path d="M-6,-5 Q-9,-11 -4,-15 Q-2,-9 -3,-6 Z" fill="#ff6b2c" opacity="0.85" />
+          </g>
+        </g>
+      )}
+
+      {type === "stump" && (
+        <g>
+          <ellipse cx="0" cy="2" rx="17" ry="7" fill="#0a1a29" opacity="0.22" />
+          <path d="M-14,-14 C-14,-6 -12,-2 -11,0 L11,0 C12,-2 14,-6 14,-14 Z" fill="#6b4a2f" />
+          <path d="M-14,-14 C-14,-6 -12,-2 -11,0 L-4,0 L-4,-14 Z" fill="#7d5735" />
+          <path d="M-14,-14 C-14,-24 14,-24 14,-14 C14,-6 -14,-6 -14,-14 Z" fill="#a9743f" />
+          <ellipse cx="0" cy="-14" rx="14" ry="7" fill="#c08b51" />
+          <g fill="none" stroke="#8a5a2c" strokeWidth="1" opacity="0.8">
+            <ellipse cx="0" cy="-14" rx="9" ry="4.5" />
+            <ellipse cx="0" cy="-14" rx="4.5" ry="2.2" />
+          </g>
+          <path d="M-8,-22 Q-2,-30 -6,-36" stroke="#4f7a3f" strokeWidth="2" fill="none" />
+          <ellipse cx="-6" cy="-36" rx="4" ry="2.5" fill="#5f9a4b" transform="rotate(-20 -6 -36)" />
+        </g>
+      )}
+
+      {type === "duck" && (
+        <g className="duck-bob">
+          <ellipse cx="0" cy="6" rx="16" ry="5" fill="#1b4a5e" opacity="0.35" />
+          <path d="M-14,0 C-14,-6 -6,-9 2,-9 C10,-9 14,-5 14,0 C14,5 6,7 -2,7 C-10,7 -14,4 -14,0 Z" fill="#f4f0e4" />
+          <path d="M-14,0 C-14,-4 -8,-7 0,-7 L0,6 C-8,7 -14,4 -14,0 Z" fill="#e3ddcd" />
+          <path d="M4,-10 C4,-17 12,-18 14,-13 C15,-9 10,-7 6,-7 Z" fill="#f8f6ee" />
+          <path d="M13,-13 L19,-11 L13,-9 Z" fill="#f0a23c" />
+          <circle cx="10.5" cy="-13" r="1.1" fill="#2b2b2b" />
+          <path d="M-1,-6 q4,-3 8,0" stroke="#cfc7b3" strokeWidth="1.4" fill="none" />
         </g>
       )}
 

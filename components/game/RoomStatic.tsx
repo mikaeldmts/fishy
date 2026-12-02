@@ -11,19 +11,26 @@ import {
   isWater,
   project,
   tileKind,
+  type TileKind,
 } from "@/lib/room";
 
 const OX = (ROOM_H - 1) * HALF_W;
 const OY = WALL_H - HALF_H;
 const RIGHT_LEN = ROOM_W * HALF_W;
 const LEFT_LEN = ROOM_H * HALF_W;
+const FLOOR_DEPTH = 11;
 
 const RIGHT_END = { sx: project(ROOM_W - 1, 0).sx + HALF_W, sy: project(ROOM_W - 1, 0).sy };
 const LEFT_END = { sx: project(0, ROOM_H - 1).sx - HALF_W, sy: project(0, ROOM_H - 1).sy };
 
-const DECK_COLORS = ["#c9955a", "#c28c52", "#cf9c63"];
-const SAND_COLORS = ["#e3c98f", "#dcc089"];
-const WATER_COLORS = ["#33809e", "#2f7896", "#35879f"];
+const DECK_COLORS = ["#cd9a60", "#c69156", "#d2a068"];
+const SAND_COLORS = ["#e5cd97", "#dec58e"];
+const WATER_COLORS = ["#2f7c9c", "#2b7492", "#33839d"];
+const SKIRT_COLORS: Record<TileKind, [string, string]> = {
+  deck: ["#8f6136", "#6f4a28"],
+  sand: ["#bfa46e", "#9d8455"],
+  water: ["#1e5872", "#143f53"],
+};
 
 function tilePolygon(x: number, y: number) {
   const c = project(x, y);
@@ -36,10 +43,13 @@ function tilePolygon(x: number, y: number) {
 const geometry = (() => {
   const deck: string[][] = [[], [], []];
   const sand: string[][] = [[], []];
-  const water: string[][] = [[], []];
+  const water: string[][] = [[], [], []];
   const seams: string[] = [];
   const planks: string[] = [];
   const foam: string[] = [];
+  const pebbles: string[] = [];
+  const skirt: Record<TileKind, string[]> = { deck: [], sand: [], water: [] };
+  const skirtEdge: string[] = [];
 
   for (let y = 0; y < ROOM_H; y++) {
     for (let x = 0; x < ROOM_W; x++) {
@@ -53,8 +63,12 @@ const geometry = (() => {
         planks.push(`M${c.sx - 26},${c.sy - 3} L${c.sx - 6},${c.sy + 7}`);
       } else if (kind === "sand") {
         sand[(x + y) % 2].push(d);
+        if ((x * 7 + y * 13) % 4 === 0) {
+          pebbles.push(`M${c.sx - 6},${c.sy + 4} h3`);
+          pebbles.push(`M${c.sx + 7},${c.sy - 2} h2`);
+        }
       } else {
-        water[(x + y) % 2].push(d);
+        water[(x + y) % 3].push(d);
         if (!isWater(x + 1, y)) {
           foam.push(`M${c.sx + 32},${c.sy} L${c.sx},${c.sy + 16}`);
         }
@@ -68,6 +82,20 @@ const geometry = (() => {
           foam.push(`M${c.sx},${c.sy - 16} L${c.sx + 32},${c.sy}`);
         }
       }
+
+      // espessura do piso nas duas bordas da frente
+      if (y === ROOM_H - 1) {
+        skirt[kind].push(
+          `M${c.sx - 32},${c.sy} L${c.sx},${c.sy + 16} L${c.sx},${c.sy + 16 + FLOOR_DEPTH} L${c.sx - 32},${c.sy + FLOOR_DEPTH} Z`,
+        );
+        skirtEdge.push(`M${c.sx - 32},${c.sy} L${c.sx},${c.sy + 16}`);
+      }
+      if (x === ROOM_W - 1) {
+        skirt[kind].push(
+          `M${c.sx + 32},${c.sy} L${c.sx},${c.sy + 16} L${c.sx},${c.sy + 16 + FLOOR_DEPTH} L${c.sx + 32},${c.sy + FLOOR_DEPTH} Z`,
+        );
+        skirtEdge.push(`M${c.sx + 32},${c.sy} L${c.sx},${c.sy + 16}`);
+      }
     }
   }
 
@@ -76,11 +104,31 @@ const geometry = (() => {
     sand: sand.map((group) => group.join(" ")),
     water: water.map((group) => group.join(" ")),
     waterMask: water.flat().join(" "),
+    sandMask: sand.flat().join(" "),
+    deckMask: deck.flat().join(" "),
     seams: seams.join(" "),
     planks: planks.join(" "),
     foam: foam.join(" "),
+    pebbles: pebbles.join(" "),
+    skirt: {
+      deck: skirt.deck.join(" "),
+      sand: skirt.sand.join(" "),
+      water: skirt.water.join(" "),
+    },
+    skirtEdge: skirtEdge.join(" "),
   };
 })();
+
+const TWINKLES = [
+  { x: 300, y: 306, delay: "0s" },
+  { x: 258, y: 372, delay: "1.4s" },
+  { x: 372, y: 404, delay: "2.6s" },
+  { x: 196, y: 424, delay: "0.8s" },
+  { x: 330, y: 468, delay: "3.4s" },
+  { x: 244, y: 492, delay: "2s" },
+  { x: 420, y: 344, delay: "4.1s" },
+  { x: 150, y: 356, delay: "1.8s" },
+];
 
 function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) => void }) {
   const tiles = useMemo(() => {
@@ -110,6 +158,17 @@ function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) =
           <rect x="17" y="34" width="2" height="2" fill="#784a24" opacity="0.7" />
           <rect x="17" y="112" width="2" height="2" fill="#784a24" opacity="0.7" />
           <rect x="9" y="148" width="11" height="2" fill="#b8834b" opacity="0.45" />
+          <rect x="0" y="72" width="26" height="1" fill="#8a5a2c" opacity="0.35" />
+          <rect x="0" y="140" width="26" height="1" fill="#8a5a2c" opacity="0.3" />
+        </pattern>
+        <pattern id="sandSpeck" width="12" height="12" patternUnits="userSpaceOnUse">
+          <rect x="2" y="4" width="2" height="1" fill="#b99a63" opacity="0.55" />
+          <rect x="8" y="9" width="1" height="1" fill="#a98b58" opacity="0.5" />
+          <rect x="5" y="8" width="1" height="1" fill="#f0dcae" opacity="0.6" />
+        </pattern>
+        <pattern id="deckGrain" width="18" height="18" patternUnits="userSpaceOnUse">
+          <rect x="0" y="6" width="12" height="1" fill="#a3703c" opacity="0.35" />
+          <rect x="7" y="13" width="9" height="1" fill="#a3703c" opacity="0.25" />
         </pattern>
         <linearGradient id="wallShadeR" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#000000" stopOpacity="0.16" />
@@ -121,42 +180,74 @@ function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) =
           <stop offset="55%" stopColor="#000000" stopOpacity="0.12" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0.34" />
         </linearGradient>
+        <linearGradient id="waterDepth" x1="0" y1="0" x2="0.25" y2="1">
+          <stop offset="0%" stopColor="#a8e0f4" stopOpacity="0.22" />
+          <stop offset="40%" stopColor="#3b8caa" stopOpacity="0" />
+          <stop offset="100%" stopColor="#06283a" stopOpacity="0.38" />
+        </linearGradient>
         <mask id="waterMask" maskUnits="userSpaceOnUse" x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h}>
           <path d={geometry.waterMask} fill="#ffffff" />
         </mask>
+        <mask id="sandMask" maskUnits="userSpaceOnUse" x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h}>
+          <path d={geometry.sandMask} fill="#ffffff" />
+        </mask>
+        <mask id="deckMask" maskUnits="userSpaceOnUse" x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h}>
+          <path d={geometry.deckMask} fill="#ffffff" />
+        </mask>
       </defs>
+
+      {/* ---------- espessura do piso ---------- */}
+      {(["deck", "sand", "water"] as TileKind[]).map((kind) => (
+        <g key={`skirt-${kind}`}>
+          <path d={geometry.skirt[kind]} fill={SKIRT_COLORS[kind][0]} />
+        </g>
+      ))}
+      <path d={geometry.skirtEdge} stroke="#f0d7a8" strokeWidth="1.6" opacity="0.35" fill="none" />
 
       {/* ---------- parede direita ---------- */}
       <g transform={`matrix(1 0.5 0 1 ${OX} ${OY})`}>
         <rect x="0" y={-WALL_H} width={RIGHT_LEN} height={WALL_H} fill="#a9743f" />
         <rect x="0" y={-WALL_H} width={RIGHT_LEN} height={WALL_H} fill="url(#wallpaperR)" />
         <rect x="0" y={-WALL_H} width={RIGHT_LEN} height={WALL_H} fill="url(#wallShadeR)" />
-        <rect x="0" y={-WALL_H} width={RIGHT_LEN} height="12" fill="#7a4c25" />
-        <rect x="0" y={-WALL_H + 12} width={RIGHT_LEN} height="3" fill="#c08b51" opacity="0.6" />
+
+        {/* moldura do topo da parede */}
+        <rect x="0" y={-WALL_H} width={RIGHT_LEN} height="9" fill="#c08b51" />
+        <rect x="0" y={-WALL_H + 9} width={RIGHT_LEN} height="3" fill="#7a4c25" opacity="0.85" />
+        <rect x="0" y={-WALL_H + 12} width={RIGHT_LEN} height="2" fill="#d8a468" opacity="0.35" />
+
+        {/* rodapé */}
         <rect x="0" y="-20" width={RIGHT_LEN} height="20" fill="#6b4322" />
         <rect x="0" y="-20" width={RIGHT_LEN} height="4" fill="#9c6a37" />
         <rect x="0" y="-4" width={RIGHT_LEN} height="4" fill="#4f3018" opacity="0.8" />
 
         {/* janela para o lago */}
         <g>
-          <rect x="106" y="-156" width="152" height="106" fill="#4f3018" />
-          <rect x="112" y="-150" width="140" height="94" fill="#3d5f8c" />
-          <rect x="112" y="-150" width="140" height="46" fill="#5a7fae" />
-          <rect x="112" y="-116" width="140" height="12" fill="#7c9cc4" opacity="0.7" />
-          <circle cx="216" cy="-128" r="13" fill="#ffe1a0" />
-          <circle cx="216" cy="-128" r="8" fill="#fff3cf" />
-          <polygon points="112,-104 142,-134 170,-110 198,-140 226,-104 252,-104 252,-98 112,-98" fill="#33425f" />
-          <rect x="112" y="-104" width="140" height="48" fill="#356f92" />
-          <rect x="112" y="-104" width="140" height="4" fill="#4b93b4" />
+          <rect x="102" y="-160" width="160" height="114" fill="#4f3018" />
+          <rect x="108" y="-154" width="148" height="102" fill="#3d5f8c" />
+          <rect x="108" y="-154" width="148" height="50" fill="#5a7fae" />
+          <rect x="108" y="-120" width="148" height="12" fill="#7c9cc4" opacity="0.7" />
+          <circle cx="222" cy="-132" r="13" fill="#ffe1a0" />
+          <circle cx="222" cy="-132" r="8" fill="#fff3cf" />
+          <polygon points="108,-108 140,-140 168,-112 196,-144 226,-108 256,-108 256,-100 108,-100" fill="#33425f" />
+          <rect x="108" y="-108" width="148" height="56" fill="#356f92" />
+          <rect x="108" y="-108" width="148" height="4" fill="#4b93b4" />
           <g fill="#8fd3ee" opacity="0.35">
-            <rect x="130" y="-96" width="26" height="2" />
-            <rect x="186" y="-88" width="34" height="2" />
-            <rect x="146" y="-76" width="20" height="2" />
+            <rect x="128" y="-98" width="26" height="2" />
+            <rect x="184" y="-90" width="34" height="2" />
+            <rect x="144" y="-76" width="20" height="2" />
           </g>
-          <rect x="178" y="-150" width="5" height="94" fill="#4f3018" />
-          <rect x="112" y="-104" width="140" height="5" fill="#4f3018" />
-          <rect x="106" y="-156" width="152" height="6" fill="#6b4322" />
-          <rect x="106" y="-56" width="152" height="6" fill="#6b4322" />
+          <rect x="176" y="-154" width="5" height="102" fill="#4f3018" />
+          <rect x="108" y="-108" width="148" height="5" fill="#4f3018" />
+
+          {/* cortinas */}
+          <path d="M100,-160 h18 l-5,66 h-14 Z" fill="#c85a55" />
+          <path d="M100,-160 h9 l-3,66 h-7 Z" fill="#d9736c" opacity="0.8" />
+          <path d="M246,-160 h18 l-2,66 h-14 Z" fill="#c85a55" />
+          <path d="M252,-160 h9 l-1,66 h-6 Z" fill="#d9736c" opacity="0.8" />
+
+          <rect x="98" y="-164" width="168" height="8" fill="#6b4322" />
+          <rect x="98" y="-60" width="168" height="8" fill="#6b4322" />
+          <rect x="98" y="-164" width="168" height="3" fill="#a06c38" opacity="0.7" />
         </g>
 
         {/* troféu de peixe */}
@@ -198,9 +289,11 @@ function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) =
         <rect x="0" y={-WALL_H} width={LEFT_LEN} height={WALL_H} fill="#a9743f" />
         <rect x="0" y={-WALL_H} width={LEFT_LEN} height={WALL_H} fill="url(#wallpaperR)" />
         <rect x="0" y={-WALL_H} width={LEFT_LEN} height={WALL_H} fill="url(#wallShadeL)" />
-        <rect x="0" y={-WALL_H} width={LEFT_LEN} height="12" fill="#6b4322" />
+
+        <rect x="0" y={-WALL_H} width={LEFT_LEN} height="9" fill="#b07f48" />
+        <rect x="0" y={-WALL_H + 9} width={LEFT_LEN} height="3" fill="#6b4322" opacity="0.85" />
         <rect x="0" y={-20} width={LEFT_LEN} height="20" fill="#5b3a1c" />
-        <rect x="0" y={-20} width={LEFT_LEN} height="4" fill="#8a5a2c" />
+        <rect x="0" y="-20" width={LEFT_LEN} height="4" fill="#8a5a2c" />
 
         {/* rede de pesca pendurada */}
         <g>
@@ -260,6 +353,25 @@ function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) =
           <rect x="325" y="-129" width="12" height="3" fill="#fff3cf" />
           <path d="M320,-116 L342,-116 L337,-111 L325,-111 Z" fill="#3b4a58" />
         </g>
+
+        {/* bandeirinhas */}
+        <g>
+          <path d="M30,-190 Q120,-176 210,-190" stroke="#5b3a1c" strokeWidth="1.5" fill="none" />
+          {Array.from({ length: 9 }).map((_, index) => {
+            const px = 34 + index * 22;
+            const py = -189 + Math.sin((index / 8) * Math.PI) * 7;
+            const fills = ["#e2484c", "#ffc247", "#4fb3e0", "#63c07a"];
+            return (
+              <polygon
+                key={index}
+                points={`${px},${py} ${px + 16},${py} ${px + 8},${py + 15}`}
+                fill={fills[index % fills.length]}
+                stroke="#5b3a1c"
+                strokeWidth="0.8"
+              />
+            );
+          })}
+        </g>
       </g>
 
       {/* ---------- piso ---------- */}
@@ -275,34 +387,73 @@ function RoomStaticBase({ onTileClick }: { onTileClick: (x: number, y: number) =
         ))}
 
         <path d={geometry.planks} stroke="#a3703c" strokeWidth="1.4" opacity="0.5" fill="none" />
-        <path d={geometry.seams} stroke="#6b4a24" strokeWidth="0.8" opacity="0.18" fill="none" />
+        <g mask="url(#deckMask)">
+          <rect x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h} fill="url(#deckGrain)" />
+        </g>
+        <g mask="url(#sandMask)">
+          <rect x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h} fill="url(#sandSpeck)" />
+        </g>
+        <path d={geometry.seams} stroke="#6b4a24" strokeWidth="0.9" opacity="0.22" fill="none" />
+        <path d={geometry.seams} stroke="#ffe0ac" strokeWidth="0.6" opacity="0.16" fill="none" transform="translate(0 1)" />
+
+        {/* profundidade e brilho da água */}
+        <g mask="url(#waterMask)">
+          <rect x={VIEWBOX.x} y={VIEWBOX.y} width={VIEWBOX.w} height={VIEWBOX.h} fill="url(#waterDepth)" />
+          <g className="water-shimmer">
+            <rect x="-60" y="230" width="900" height="4" fill="#bdeafd" opacity="0.14" />
+            <rect x="-60" y="278" width="900" height="3" fill="#bdeafd" opacity="0.1" />
+            <rect x="-60" y="330" width="900" height="5" fill="#bdeafd" opacity="0.09" />
+            <rect x="-60" y="386" width="900" height="3" fill="#bdeafd" opacity="0.12" />
+            <rect x="-60" y="440" width="900" height="4" fill="#bdeafd" opacity="0.08" />
+          </g>
+          <g className="water-waves">
+            <path d="M120,300 q14,-5 28,0 t28,0" stroke="#cdefff" strokeWidth="1.4" fill="none" opacity="0.32" />
+            <path d="M250,360 q14,-5 28,0 t28,0" stroke="#cdefff" strokeWidth="1.4" fill="none" opacity="0.26" />
+            <path d="M170,432 q14,-5 28,0 t28,0" stroke="#cdefff" strokeWidth="1.4" fill="none" opacity="0.22" />
+            <path d="M320,492 q14,-5 28,0 t28,0" stroke="#cdefff" strokeWidth="1.4" fill="none" opacity="0.18" />
+          </g>
+          {TWINKLES.map((spot, index) => (
+            <g key={index} className="water-twinkle" style={{ animationDelay: spot.delay }}>
+              <path
+                d={`M${spot.x},${spot.y - 4} L${spot.x + 1.4},${spot.y - 1.4} L${spot.x + 4},${spot.y} L${spot.x + 1.4},${spot.y + 1.4} L${spot.x},${spot.y + 4} L${spot.x - 1.4},${spot.y + 1.4} L${spot.x - 4},${spot.y} L${spot.x - 1.4},${spot.y - 1.4} Z`}
+                fill="#eafaff"
+              />
+            </g>
+          ))}
+          <g className="fish-jump">
+            <ellipse rx="8" ry="3.4" fill="#8fa8b8" transform="translate(240 340)" />
+            <polygon points="247,340 254,336 254,344" fill="#7c95a5" transform="translate(0 0)" />
+            <circle cx="235" cy="339" r="0.9" fill="#1e2a33" />
+          </g>
+          <g className="fish-jump fish-jump-b">
+            <ellipse rx="7" ry="3" fill="#b7a07c" transform="translate(360 470)" />
+            <polygon points="366,470 372,466.5 372,473.5" fill="#a08a68" />
+            <circle cx="356" cy="469" r="0.8" fill="#1e2a33" />
+          </g>
+        </g>
 
         {/* sombra das paredes no piso */}
         <polygon
           points={`${OX},${OY - HALF_H} ${RIGHT_END.sx},${RIGHT_END.sy} ${RIGHT_END.sx},${RIGHT_END.sy + 13} ${OX},${OY + HALF_H - 3}`}
           fill="#000000"
-          opacity="0.12"
+          opacity="0.14"
         />
         <polygon
           points={`${OX},${OY - HALF_H} ${LEFT_END.sx},${LEFT_END.sy} ${LEFT_END.sx},${LEFT_END.sy + 13} ${OX},${OY + HALF_H - 3}`}
           fill="#000000"
-          opacity="0.16"
+          opacity="0.18"
         />
 
-        {/* espuma da margem */}
+        {/* espuma e pedrinhas da margem */}
         <path d={geometry.foam} stroke="#d8f2ff" strokeWidth="2.5" opacity="0.5" fill="none" />
         <path d={geometry.foam} stroke="#ffffff" strokeWidth="1" opacity="0.5" fill="none" />
+        <path d={geometry.pebbles} stroke="#b59a67" strokeWidth="1.6" opacity="0.6" fill="none" strokeLinecap="round" />
+      </g>
 
-        {/* brilho da água */}
-        <g mask="url(#waterMask)">
-          <g className="water-shimmer">
-            <rect x="-60" y="200" width="900" height="5" fill="#bdeafd" opacity="0.13" />
-            <rect x="-60" y="252" width="900" height="4" fill="#bdeafd" opacity="0.1" />
-            <rect x="-60" y="300" width="900" height="6" fill="#bdeafd" opacity="0.09" />
-            <rect x="-60" y="352" width="900" height="4" fill="#bdeafd" opacity="0.12" />
-            <rect x="-60" y="404" width="900" height="5" fill="#bdeafd" opacity="0.08" />
-          </g>
-        </g>
+      {/* canto interno das paredes */}
+      <g>
+        <rect x={OX - 3} y={OY - WALL_H} width="6" height={WALL_H} fill="#c08b51" opacity="0.55" />
+        <rect x={OX + 1} y={OY - WALL_H} width="2" height={WALL_H} fill="#6b4322" opacity="0.5" />
       </g>
 
       {/* ---------- áreas de clique ---------- */}

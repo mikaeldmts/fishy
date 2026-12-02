@@ -13,6 +13,7 @@ export type ActorView = {
   depth: number;
   walking: boolean;
   flip: boolean;
+  phase: number;
   state: PlayerState;
   bubble: { text: string; alpha: number } | null;
   isMe: boolean;
@@ -45,7 +46,7 @@ function NameTag({ x, y, username }: { x: number; y: number; username: string })
       y={y}
       textAnchor="middle"
       fontFamily="Silkscreen, monospace"
-      fontSize="8.5"
+      fontSize="9.5"
       fill="#ffffff"
       stroke="#10283c"
       strokeWidth="3"
@@ -59,8 +60,8 @@ function NameTag({ x, y, username }: { x: number; y: number; username: string })
 
 function ChatBubble({ x, y, text, alpha }: { x: number; y: number; text: string; alpha: number }) {
   const lines = wrapText(text);
-  const width = Math.max(56, Math.max(...lines.map((line) => line.length)) * 6.1 + 16);
-  const height = lines.length * 13 + 10;
+  const width = Math.max(62, Math.max(...lines.map((line) => line.length)) * 7 + 18);
+  const height = lines.length * 14 + 11;
   const top = y - height;
 
   return (
@@ -77,10 +78,10 @@ function ChatBubble({ x, y, text, alpha }: { x: number; y: number; text: string;
         <text
           key={index}
           x={x}
-          y={top + 13 + index * 13}
+          y={top + 14 + index * 14}
           textAnchor="middle"
           fontFamily="Silkscreen, monospace"
-          fontSize="9.5"
+          fontSize="10.5"
           fill="#1b2a3a"
         >
           {line}
@@ -101,8 +102,8 @@ function FishingRod({
   water: { sx: number; sy: number };
   flip: boolean;
 }) {
-  const handX = sx + (flip ? -11 : 11);
-  const handY = sy - 46;
+  const handX = sx + (flip ? -14 : 14);
+  const handY = sy - 60;
   const dx = water.sx - handX;
   const dy = water.sy - handY;
   const length = Math.hypot(dx, dy) || 1;
@@ -119,8 +120,11 @@ function FishingRod({
         fill="none"
         opacity="0.9"
       />
-      <circle cx={water.sx} cy={water.sy} r="3.6" fill="#ff5b4a" />
-      <circle cx={water.sx} cy={water.sy} r="3.6" fill="none" stroke="#7d2222" strokeWidth="1" />
+      <g className="bobber">
+        <circle cx={water.sx} cy={water.sy} r="3.6" fill="#ff5b4a" />
+        <circle cx={water.sx} cy={water.sy} r="3.6" fill="none" stroke="#7d2222" strokeWidth="1" />
+        <rect x={water.sx - 1} y={water.sy - 7} width="2" height="4" fill="#f6efdd" />
+      </g>
       <circle className="ripple-ring" cx={water.sx} cy={water.sy} r="9" fill="none" stroke="#d8f2ff" strokeWidth="1.5" />
       <circle
         className="ripple-ring"
@@ -140,14 +144,21 @@ function FishingRod({
 function Actor({ actor }: { actor: ActorView }) {
   return (
     <g>
-      <ellipse cx={actor.sx} cy={actor.sy + 1} rx="13" ry="5" fill="#0a1a29" opacity="0.22" />
+      <ellipse cx={actor.sx} cy={actor.sy + 1} rx="16" ry="6" fill="#0a1a29" opacity="0.22" />
       {actor.state === "fish" && actor.water ? (
         <FishingRod sx={actor.sx} sy={actor.sy} water={actor.water} flip={actor.flip} />
       ) : null}
-      <AvatarSprite look={actor.look} x={actor.sx} y={actor.sy + 2} flip={actor.flip} walking={actor.walking} />
-      <NameTag x={actor.sx} y={actor.sy - 72} username={actor.username} />
+      <AvatarSprite
+        look={actor.look}
+        x={actor.sx}
+        y={actor.sy + 2}
+        flip={actor.flip}
+        phase={actor.phase}
+        walking={actor.walking}
+      />
+      <NameTag x={actor.sx} y={actor.sy - 95} username={actor.username} />
       {actor.bubble && actor.bubble.alpha > 0.02 ? (
-        <ChatBubble x={actor.sx} y={actor.sy - 80} text={actor.bubble.text} alpha={actor.bubble.alpha} />
+        <ChatBubble x={actor.sx} y={actor.sy - 105} text={actor.bubble.text} alpha={actor.bubble.alpha} />
       ) : null}
     </g>
   );
