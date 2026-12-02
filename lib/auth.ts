@@ -1,72 +1,106 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { cookies } from "next/headers";
 import type { House, User } from "@prisma/client";
 import { db } from "./db";
-import { randomSuffix, sanitizeNick } from "./utils";
+
+const scrypt = promisify(scryptCallback);
 
 export type SessionUser = User & { house: House | null };
 
-const clerkConfigured = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
-);
+/** Cookie httpOnly com o token opaco da sessão (o banco guarda só o hash). */
+export const SESSION_COOKIE = "fishy_session";
+const SESSION_DAYS = 30;
+const KEY_LENGTH = 64;
+
+/** Hash de senha com scrypt + salt aleatório (formato scrypt:salt:hash). */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const derived = (await scrypt(password.normalize("NFKC"), salt, KEY_LENGTH)) as Buffer;
+  return `scrypt:${salt}:${derived.toString("hex")}`;
+}
+
+export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
+  if (!stored) return false;
+  const [scheme, salt, hash] = stored.split(":");
+  if (scheme !== "scrypt" || !salt || !hash) return false;
+  const derived = (await scrypt(password.normalize("NFKC"), salt, KEY_LENGTH)) as Buffer;
+  const expected = Buffer.from(hash, "hex");
+  if (expected.length !== derived.length) return false;
+  return timingSafeEqual(expected, derived);
+}
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** Cria a sessão no banco e grava o cookie httpOnly. */
+export async function createSession(userId: string): Promise<void> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+
+  await db.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
+
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+/** Invalida a sessão atual (banco + cookie). */
+export async function destroySession(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) {
+    try {
+      await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+    } catch {
+      // logout nunca falha por causa do banco
+    }
+  }
+  jar.delete(SESSION_COOKIE);
+}
 
 /**
- * Usuário da sessão (Clerk -> Neon).
- * Cria o registro + casinha no primeiro acesso. Nunca expõe dados do Clerk
- * além de nick/avatar.
- *
- * Sem as chaves do Clerk (ambiente local/primeiro deploy) não há sessão: as
- * páginas redirecionam para /sign-in e as APIs respondem 401.
+ * Usuário da sessão (cookie -> tabela sessions -> Neon).
+ * Sem sessão válida retorna null: as páginas redirecionam para /sign-in e as
+ * APIs respondem 401.
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
-  if (!clerkConfigured) return null;
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
 
-  const { userId } = await auth();
-  if (!userId) return null;
-
-  const existing = await db.user.findUnique({
-    where: { clerkId: userId },
-    include: { house: true },
+  const session = await db.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: { include: { house: true } } },
   });
 
-  if (existing) {
-    // heartbeat leve para "usuários online hoje" no admin
+  if (!session) return null;
+  if (session.expiresAt.getTime() <= Date.now()) {
     try {
-      await db.user.update({
-        where: { id: existing.id },
-        data: { lastSeenAt: new Date() },
-      });
+      await db.session.delete({ where: { id: session.id } });
     } catch {
-      // não bloqueia a request
+      // já removida
     }
-    return existing;
+    return null;
   }
 
-  const clerk = await currentUser();
-  const base = sanitizeNick(
-    clerk?.username || clerk?.firstName || clerk?.emailAddresses?.[0]?.emailAddress?.split("@")[0] || "pescador",
-  );
-
-  let nick = base;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const taken = await db.user.findUnique({ where: { nick } });
-    if (!taken) break;
-    nick = `${base}${randomSuffix()}`.slice(0, 16);
-  }
-
+  // heartbeat leve para "usuários online hoje" no admin
   try {
-    return await db.user.create({
-      data: {
-        clerkId: userId,
-        nick,
-        avatarUrl: clerk?.imageUrl ?? null,
-        house: { create: {} },
-      },
-      include: { house: true },
+    await db.user.update({
+      where: { id: session.user.id },
+      data: { lastSeenAt: new Date() },
     });
   } catch {
-    // corrida: outro request criou primeiro
-    return db.user.findUnique({ where: { clerkId: userId }, include: { house: true } });
+    // não bloqueia a request
   }
+
+  return session.user;
 }
 
 /** Igual ao getSessionUser, mas garante casa criada e não nulo. */
@@ -81,7 +115,7 @@ export async function requireSessionUser(): Promise<SessionUser | null> {
   return user;
 }
 
-/** Perfil público por nick (nunca expõe clerkId, conchas ou e-mail). */
+/** Perfil público por nick (nunca expõe e-mail, senha, sessões ou conchas). */
 export async function getPublicProfile(nick: string) {
   const user = await db.user.findUnique({
     where: { nick },

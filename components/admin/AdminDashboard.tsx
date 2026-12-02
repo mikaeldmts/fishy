@@ -25,8 +25,8 @@ interface Stats {
 
 interface AdminUser {
   id: string;
-  clerkId: string;
   nick: string;
+  email: string | null;
   role: string;
   isBanned: boolean;
   level: number;
@@ -279,7 +279,7 @@ export function AdminDashboard({ adminNick }: { adminNick: string }) {
           <Link href={`/profile/${user.nick}`} className="font-semibold hover:underline">
             {user.nick}
           </Link>
-          <p className="text-[10px] text-ink/40">{user.clerkId}</p>
+          <p className="text-[10px] text-ink/40">{user.email ?? "sem e-mail"}</p>
         </div>
       ),
     },
@@ -621,7 +621,7 @@ export function AdminDashboard({ adminNick }: { adminNick: string }) {
               <input
                 value={busca}
                 onChange={(event) => setBusca(event.target.value)}
-                placeholder="Buscar por nick ou clerkId"
+                placeholder="Buscar por nick ou e-mail"
                 className="pixel-input max-w-xs"
               />
               <Button size="sm" variant="water" type="submit">

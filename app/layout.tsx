@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,10 +24,8 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const clerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const content = (
+  return (
     <html lang="pt-BR">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,33 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-sand-100">
-        {!clerkKey && (
-          <div className="bg-gold-300 px-4 py-2 text-center font-display text-xs uppercase tracking-widest text-ink">
-            Autenticação não configurada: defina NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY e CLERK_SECRET_KEY na Vercel.
-          </div>
-        )}
-        {children}
-      </body>
+      <body className="min-h-screen bg-sand-100">{children}</body>
     </html>
-  );
-
-  if (!clerkKey) return content;
-
-  return (
-    <ClerkProvider
-      publishableKey={clerkKey}
-      appearance={{
-        variables: {
-          colorPrimary: "#1f7188",
-          colorForeground: "#0d1b24",
-          colorBackground: "#fdf6e3",
-          borderRadius: "4px",
-          fontFamily: "Nunito, system-ui, sans-serif",
-        },
-      }}
-    >
-      {content}
-    </ClerkProvider>
   );
 }

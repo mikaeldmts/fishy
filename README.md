@@ -8,14 +8,15 @@ sem pay-to-win.
 - Jogo (login obrigatório): `/lake`, `/collective`, `/shop`, `/inventory`, `/profile/[nick]`
 - Painel administrativo (role = ADMIN): `/admin`
 
-Stack: **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Phaser 3 + Prisma/Neon + Clerk + Upstash Redis
-(opcional) + Vercel Blob + Groq**.
+Stack: **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Phaser 3 + Prisma/Neon + Upstash Redis
+(opcional) + Vercel Blob + Groq**. Login próprio (e-mail + senha com sessões no banco), sem serviço externo
+de autenticação.
 
 ---
 
 ## 1. Como rodar
 
-Requer **Node.js 20.9+** (exigência do `@clerk/nextjs` v7).
+Requer **Node.js 20.9+**.
 
 ```bash
 # 1. dependências
@@ -54,8 +55,6 @@ Nenhum valor fica no repositório. Copie `.env.example` para `.env.local` e pree
 
 | Variável | Onde é usada | Exposta ao browser? |
 | --- | --- | --- |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `ClerkProvider` / middleware | sim (chave pública do Clerk) |
-| `CLERK_SECRET_KEY` | `@clerk/nextjs/server` | **não** |
 | `DATABASE_URL` | `lib/db.ts` (pooled) | **não** |
 | `DATABASE_URL_UNPOOLED` | migrations, seed (`lib/db-unpooled.ts`, `prisma/seed.ts`) | **não** |
 | `BLOB_READ_WRITE_TOKEN` | upload de sprites (`lib/blob.ts`) | **não** |
@@ -116,10 +115,12 @@ public/sprites/ placeholders SVG (o Phaser desenha o resto proceduralmente)
 
 ## 5. Segurança
 
-- **Toda rota de jogo e de API exige login** via Clerk (`middleware.ts` + guards em cada route handler).
-  Públicas por design: landing, `/ranking`, `/api/ranking`, `/profile/[nick]` e o webhook do Blob.
-- Nenhuma rota retorna `CLERK_SECRET_KEY`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BLOB_READ_WRITE_TOKEN`
-  ou `GROQ_API_KEY`. O client nunca importa essas libs.
+- **Toda rota de jogo e de API exige login** por sessão própria: cookie `httpOnly` + tabela `sessions`
+  (`middleware.ts` + guards em cada route handler). Públicas por design: landing, `/ranking`,
+  `/api/ranking`, `/profile/[nick]`, `/sign-in`, `/sign-up` e o webhook do Blob.
+- Senhas são guardadas com **scrypt + salt** (`lib/auth.ts`); o cookie carrega um token opaco e o banco guarda
+  apenas o hash SHA-256 dele. Nenhuma rota retorna `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
+  `BLOB_READ_WRITE_TOKEN` ou `GROQ_API_KEY`. O client nunca importa essas libs.
 - Todas as APIs `/api/admin/*` revalidam `role = ADMIN` **no banco**, não só no frontend.
 - Bônus, loot e preço nunca vêm do corpo da requisição: o servidor recalcula a partir do estado persistido.
 - Nick é único (`User.nick @unique`) e validado; sessões ativas pertencem ao usuário autenticado.
@@ -130,7 +131,7 @@ public/sprites/ placeholders SVG (o Phaser desenha o resto proceduralmente)
 ## 6. Deploy na Vercel
 
 1. Importe o repositório na Vercel (framework: **Next.js**, build padrão `npm run build`).
-2. Configure as 8 variáveis da seção 2 nos ambientes *Production* e *Preview*.
+2. Configure as variáveis da seção 2 nos ambientes *Production* e *Preview*.
 3. No Neon, rode `npx prisma db push` e `npm run db:seed` apontando para o banco de produção
    (`DATABASE_URL_UNPOOLED` para migrations).
 4. Faça o deploy. O domínio do projeto é <https://fishy-jet.vercel.app>.

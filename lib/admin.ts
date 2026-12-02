@@ -3,7 +3,7 @@ import type { SessionUser } from "./auth";
 
 /**
  * Verificação de administrador — SEMPRE pelo banco (role = ADMIN).
- * Nunca existe lista fixa de e-mails/clerkIds no código.
+ * Nunca existe lista fixa de e-mails/nicks de administrador no código.
  */
 
 export async function getAdminUser(): Promise<SessionUser | null> {

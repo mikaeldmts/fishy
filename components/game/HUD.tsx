@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { UserButton } from "@clerk/nextjs";
 import { InventoryModal } from "./InventoryModal";
 import { ShopModal } from "./ShopModal";
 import { cn, formatCompact } from "@/lib/utils";
@@ -30,7 +29,6 @@ export function HUD({ nick, conchas, perolas, level, xpPct, xpFalta, isAdmin }: 
   const router = useRouter();
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
-  const clerkReady = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -109,13 +107,16 @@ export function HUD({ nick, conchas, perolas, level, xpPct, xpFalta, isAdmin }: 
             >
               @{nick}
             </Link>
-            {clerkReady ? (
-              <UserButton />
-            ) : (
-              <Link href="/sign-in" className="pixel-btn pixel-btn-ghost pixel-btn-sm">
-                Entrar
-              </Link>
-            )}
+            <form action="/api/auth/sign-out" method="post">
+              <button
+                type="submit"
+                className="pixel-btn pixel-btn-ghost pixel-btn-sm"
+                aria-label="Sair da conta"
+                title="Sair"
+              >
+                Sair
+              </button>
+            </form>
           </div>
         </div>
       </header>

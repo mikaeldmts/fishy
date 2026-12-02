@@ -18,7 +18,7 @@ export default async function AdminPage() {
     // Usuário comum NUNCA vê o admin: volta para o lago.
     if (hasAdmin) redirect("/lake");
     // Sem nenhum ADMIN no banco: tela de bootstrap do primeiro admin.
-    return <AdminBootstrap nick={user.nick} clerkId={user.clerkId} />;
+    return <AdminBootstrap nick={user.nick} />;
   }
 
   return <AdminDashboard adminNick={user.nick} />;

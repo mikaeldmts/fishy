@@ -1,14 +1,15 @@
-import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Rotas públicas (por design):
  *  - landing page "/"
  *  - ranking público "/ranking" + "/api/ranking"
  *  - perfil público "/profile/[nick]"
- *  - webhooks do Clerk
+ *  - login/cadastro e webhook do Blob
  *
- * Todo o resto (jogo, APIs de jogo, admin) exige login.
+ * Todo o resto (jogo, APIs de jogo, admin) exige login. Aqui só verificamos a
+ * presença do cookie de sessão; a validação de verdade (sessão no banco, role,
+ * banimento) acontece em cada página e route handler via getSessionUser().
  */
 const PUBLIC_PATTERNS = [
   /^\/$/,
@@ -18,31 +19,26 @@ const PUBLIC_PATTERNS = [
   /^\/api\/health\/?$/,
   /^\/sign-in(\/|$)/,
   /^\/sign-up(\/|$)/,
+  /^\/api\/auth(\/|$)/,
   /^\/api\/webhooks(\/|$)/,
 ];
 
-/**
- * Matching nativo do pathname: o helper createRouteMatcher foi descontinuado
- * no @clerk/nextjs v7. Cada página/route handler também valida a sessão.
- */
+const SESSION_COOKIE = "fishy_session";
+
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_PATTERNS.some((pattern) => pattern.test(pathname));
 }
 
-const withClerk = clerkMiddleware(async (auth, req) => {
-  if (!isPublicRoute(req.nextUrl.pathname)) {
-    await auth.protect();
-  }
-});
+export default function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (isPublicRoute(pathname)) return NextResponse.next();
+  if (req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
 
-/**
- * A partir do @clerk/nextjs v7 o middleware lança erro quando falta a
- * publishable key. Sem chaves o app segue navegável (banner de aviso no layout
- * + guards de sessão em cada página e route handler).
- */
-export default function middleware(req: NextRequest, event: NextFetchEvent) {
-  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) return NextResponse.next();
-  return withClerk(req, event);
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ ok: false, error: "Você precisa entrar para jogar." }, { status: 401 });
+  }
+
+  return NextResponse.redirect(new URL("/sign-in", req.url));
 }
 
 export const config = {

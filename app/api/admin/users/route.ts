@@ -27,7 +27,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("unban"), userId: z.string().min(1) }),
   z.object({ action: z.literal("promote"), userId: z.string().min(1) }),
   z.object({ action: z.literal("demote"), userId: z.string().min(1) }),
-  z.object({ action: z.literal("bootstrap"), clerkId: z.string().min(3).max(120) }),
+  z.object({ action: z.literal("bootstrap"), nick: z.string().min(3).max(16) }),
 ]);
 
 export async function GET(request: Request) {
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 40);
 
     const where = q
-      ? { OR: [{ nick: { contains: q, mode: "insensitive" as const } }, { clerkId: { contains: q } }] }
+      ? { OR: [{ nick: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }] }
       : {};
 
     const [users, total] = await Promise.all([
@@ -49,8 +49,8 @@ export async function GET(request: Request) {
         take: 50,
         select: {
           id: true,
-          clerkId: true,
           nick: true,
+          email: true,
           avatarUrl: true,
           role: true,
           isBanned: true,
@@ -85,8 +85,8 @@ export async function POST(request: Request) {
     // bootstrap: só existe enquanto NÃO houver nenhum ADMIN no banco
     if (payload.action === "bootstrap") {
       if (await adminExists()) throw new GameError("Já existe um administrador.", 409);
-      const target = await db.user.findUnique({ where: { clerkId: payload.clerkId } });
-      if (!target) throw new GameError("Nenhum jogador com esse clerkId. Peça para ele entrar uma vez no jogo.", 404);
+      const target = await db.user.findUnique({ where: { nick: payload.nick } });
+      if (!target) throw new GameError("Nenhum jogador com esse nick. Peça para ele criar a conta primeiro.", 404);
 
       const updated = await db.user.update({
         where: { id: target.id },

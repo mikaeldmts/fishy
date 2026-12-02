@@ -2,7 +2,7 @@
 
 ## 1. Acesso
 
-- Rota `/admin`, protegida pelo Clerk e por **role no banco** (`User.role = ADMIN`).
+- Rota `/admin`, protegida por sessão válida e por **role no banco** (`User.role = ADMIN`).
 - A verificação acontece em dois lugares: na página (server component) e em **todas** as rotas
   `/api/admin/*` (`requireApiUser({ admin: true })`).
 - Usuário comum ou banido é redirecionado para `/lake`. O link “Admin” no HUD só aparece para ADMIN.
@@ -11,14 +11,14 @@
 
 Enquanto **não existir nenhum** usuário ADMIN:
 
-1. Entre normalmente em `/admin` com sua conta Clerk.
+1. Entre normalmente em `/admin` com sua conta.
 2. A página mostra o cartão de configuração inicial (em vez do painel).
-3. Confirme o `clerkId` (já vem preenchido com o seu) e clique em *Criar primeiro administrador*.
+3. Confirme o **nick** (já vem preenchido com o seu) e clique em *Criar primeiro administrador*.
 4. A API `POST /api/admin/users` com `action: "bootstrap"` só funciona se `adminExists() === false`.
 5. A partir daí, o bootstrap fica permanentemente desativado e o painel aparece normalmente.
 
-Para descobrir o `clerkId` de outra pessoa: painel do Clerk → Users, ou a coluna de usuários do próprio admin
-(visível apenas para ADMIN).
+Para promover outra pessoa, use o nick dela (a conta precisa já existir). Depois do bootstrap, promote e
+rebaixe pelo próprio painel.
 
 ## 2. Seções do painel
 
@@ -30,7 +30,7 @@ novos usuários por dia (14 dias).
 
 ### Usuários
 
-Busca por nick ou clerkId. Tabela com role, saldos, nível e ações:
+Busca por nick ou e-mail. Tabela com role, saldos, nível e ações:
 
 - **Saldos** — conceder/remover Conchas e Pérolas (saldo nunca fica negativo).
 - **Banir / desbanir** — bloqueia login nas APIs (`isBanned`) e mostra aviso no jogo. Não é possível banir a
@@ -80,7 +80,7 @@ Lista todos os itens (inclusive inativos). Permite:
 | `/api/admin/collective` | GET, POST | lagos, eventos, encerramento |
 | `/api/admin/logs` | GET | auditoria |
 
-Todas exigem sessão Clerk **e** `role = ADMIN` consultado no banco a cada chamada.
+Todas exigem sessão válida **e** `role = ADMIN` consultado no banco a cada chamada.
 
 ## 4. Auditoria
 
@@ -101,5 +101,5 @@ lake.create · lake.open · lake.close · lake.event · lake.update · lake.end
 - Pausar a economia impede o recálculo horário, mas não bloqueia vendas (que usam o último preço).
 - Ao encerrar um lago, as sessões ativas daquele lago são encerradas sem coleta: os jogadores devem coletar
   antes do encerramento.
-- Nenhuma resposta de API retorna `CLERK_SECRET_KEY`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
-  `BLOB_READ_WRITE_TOKEN` ou `GROQ_API_KEY`.
+- Nenhuma resposta de API retorna `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BLOB_READ_WRITE_TOKEN` ou
+  `GROQ_API_KEY`.

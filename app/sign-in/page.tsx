@@ -1,12 +1,10 @@
-import { SignIn } from "@clerk/nextjs";
 import Link from "next/link";
+import { AuthForm } from "@/components/auth/AuthForm";
 import { LakeScene } from "@/components/marketing/LakeScene";
 
 export const metadata = { title: "Entrar" };
 
 export default function SignInPage() {
-  const configured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
-
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col justify-center px-6 py-12">
@@ -17,20 +15,8 @@ export default function SignInPage() {
         <p className="mt-2 max-w-sm text-sm text-ink/70">
           Entre para coletar o que ficou na rede, vender no mercado e visitar os lagos dos vizinhos.
         </p>
-
         <div className="mt-8">
-          {configured ? (
-            <SignIn fallbackRedirectUrl="/lake" signUpUrl="/sign-up" />
-          ) : (
-            <div className="pixel-panel max-w-md p-5">
-              <h2 className="font-display text-lg">Clerk não configurado</h2>
-              <p className="mt-2 text-sm text-ink/70">
-                Defina <code className="rounded bg-ink/10 px-1">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> e{" "}
-                <code className="rounded bg-ink/10 px-1">CLERK_SECRET_KEY</code> nas variáveis de ambiente da
-                Vercel para habilitar o login.
-              </p>
-            </div>
-          )}
+          <AuthForm mode="sign-in" />
         </div>
       </div>
 

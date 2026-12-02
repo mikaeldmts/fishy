@@ -1,12 +1,10 @@
-import { SignUp } from "@clerk/nextjs";
 import Link from "next/link";
+import { AuthForm } from "@/components/auth/AuthForm";
 import { LakeScene } from "@/components/marketing/LakeScene";
 
 export const metadata = { title: "Criar conta" };
 
 export default function SignUpPage() {
-  const configured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
-
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <div className="hidden items-end bg-deep p-8 lg:flex">
@@ -23,20 +21,8 @@ export default function SignUpPage() {
         <p className="mt-2 max-w-sm text-sm text-ink/70">
           Crie a conta, escolha seu personagem e arremesse a primeira vara. Sem cartão, sem pay-to-win.
         </p>
-
         <div className="mt-8">
-          {configured ? (
-            <SignUp fallbackRedirectUrl="/lake" signInUrl="/sign-in" />
-          ) : (
-            <div className="pixel-panel max-w-md p-5">
-              <h2 className="font-display text-lg">Clerk não configurado</h2>
-              <p className="mt-2 text-sm text-ink/70">
-                Defina <code className="rounded bg-ink/10 px-1">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> e{" "}
-                <code className="rounded bg-ink/10 px-1">CLERK_SECRET_KEY</code> nas variáveis de ambiente da
-                Vercel para habilitar o cadastro.
-              </p>
-            </div>
-          )}
+          <AuthForm mode="sign-up" />
         </div>
       </div>
     </div>
