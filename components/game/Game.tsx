@@ -21,6 +21,7 @@ import RoomStatic from "./RoomStatic";
 import Entities, { type ActorView } from "./Entities";
 import { FURNITURE, FurnitureItem } from "./Furniture";
 import { AvatarHead } from "./AvatarSprite";
+import { normalizeLook } from "@/lib/avatar";
 
 type Me = {
   id: number;
@@ -410,7 +411,7 @@ export default function Game({ me }: { me: Me }) {
       for (const row of rows) {
         const id = Number(row.id);
         if (!Number.isFinite(id) || id === me.id) continue;
-        const look = (row.look ?? {}) as LookLike;
+        const look = normalizeLook(row.look) as LookLike;
         const peer: Peer = {
           id,
           username: String(row.username ?? "anônimo"),

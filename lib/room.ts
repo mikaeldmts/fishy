@@ -204,10 +204,15 @@ export type RoomPlayer = {
 };
 
 export type LookLike = {
-  skin: number;
-  hair: number;
-  shirt: number;
-  pants: number;
-  shoes: number;
-  style: "short" | "long" | "cap" | "bangs";
+  skin: string;
+  shirt: string;
+  hair: string;
+  hairstyle: "short" | "spiky" | "long" | "buzz" | "sidepart";
+  face: "smile" | "neutral" | "happy" | "wink";
+  outfit: "tee" | "hoodie" | "jacket" | "sweater" | "vest" | "dress";
+  pants: "jeans" | "shorts" | "skirt";
+  pantsColor: string;
+  shoes: "sneakers" | "boots" | "flats";
+  shoeColor: string;
+  accessory: "none" | "glasses" | "sunglasses" | "cap" | "headphones" | "beanie";
 };

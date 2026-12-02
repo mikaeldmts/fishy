@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
-import type { Look } from "./avatar";
+import { normalizeLook, type Look } from "./avatar";
 
 export const SESSION_COOKIE = "fishy_session";
 const SESSION_DAYS = 30;
@@ -83,7 +83,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return {
     id: row.id,
     username: row.username,
-    look: row.look,
+    look: normalizeLook(row.look),
     fishCaught: row.fish_caught,
     bestFish: row.best_fish,
     afkFishing: row.afk_fishing,
