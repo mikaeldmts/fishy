@@ -33,6 +33,8 @@ await sql`
     look jsonb not null default '{}'::jsonb,
     fish_caught integer not null default 0,
     best_fish text,
+    afk_fishing boolean not null default false,
+    afk_last_catch timestamptz,
     created_at timestamptz not null default now()
   )
 `;

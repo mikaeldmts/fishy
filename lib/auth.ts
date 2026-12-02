@@ -59,6 +59,7 @@ export type SessionUser = {
   look: Look;
   fishCaught: number;
   bestFish: string | null;
+  afkFishing: boolean;
 };
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
@@ -67,7 +68,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (!token) return null;
 
   const rows = await db()`
-    select u.id, u.username, u.look, u.fish_caught, u.best_fish
+    select u.id, u.username, u.look, u.fish_caught, u.best_fish, u.afk_fishing
     from sessions s
     join users u on u.id = s.user_id
     where s.token_hash = ${tokenHash(token)} and s.expires_at > now()
@@ -75,7 +76,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   `;
 
   const row = rows[0] as
-    | { id: number; username: string; look: Look; fish_caught: number; best_fish: string | null }
+    | { id: number; username: string; look: Look; fish_caught: number; best_fish: string | null; afk_fishing: boolean }
     | undefined;
   if (!row) return null;
 
@@ -85,5 +86,6 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     look: row.look,
     fishCaught: row.fish_caught,
     bestFish: row.best_fish,
+    afkFishing: row.afk_fishing,
   };
 }

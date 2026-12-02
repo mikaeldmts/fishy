@@ -17,11 +17,28 @@ async function onlineCount(): Promise<number> {
   }
 }
 
+type RankingRow = { username: string; fish_caught: number; best_fish: string | null };
+
+async function fishingRanking(): Promise<RankingRow[]> {
+  try {
+    const rows = await db()`
+      select username, fish_caught, best_fish
+      from users
+      order by fish_caught desc, created_at asc
+      limit 10
+    `;
+    return rows as RankingRow[];
+  } catch {
+    return [];
+  }
+}
+
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect("/lake");
 
   const online = await onlineCount();
+  const ranking = await fishingRanking();
 
   return (
     <main className="landing">
@@ -52,6 +69,34 @@ export default async function LoginPage() {
         </div>
 
         <AuthPanel />
+      </section>
+
+      <section className="ranking" aria-label="Ranking de pesca">
+        <div className="ranking-head">
+          <span>Ranking de pesca</span>
+          <span className="count">top 10</span>
+        </div>
+        {ranking.length === 0 ? (
+          <p className="ranking-empty">Ninguém pescou ainda. Seja o primeiro!</p>
+        ) : (
+          <ol className="ranking-list">
+            {ranking.map((row, index) => {
+              const best = row.best_fish ? row.best_fish.split("|")[0] : "—";
+              const bestSize = row.best_fish ? row.best_fish.split("|")[1] : "";
+              return (
+                <li key={row.username} className="ranking-row">
+                  <span className="ranking-pos">#{index + 1}</span>
+                  <span className="ranking-name">{row.username}</span>
+                  <span className="ranking-fish">🐟 {row.fish_caught}</span>
+                  <span className="ranking-best">
+                    {best}
+                    {bestSize ? ` · ${bestSize} cm` : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
 
       <footer className="landing-foot">

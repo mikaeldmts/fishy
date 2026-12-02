@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { processAfk } from "@/lib/afk";
 import {
   isWalkable,
   ROOM_H,
@@ -91,8 +92,10 @@ export async function POST(request: Request) {
       last_seen = now()
   `;
 
+  await processAfk();
+
   if (Math.random() < 0.1) {
-    await db()`delete from room_players where last_seen < now() - interval '20 seconds'`;
+    await db()`delete from room_players where last_seen < now() - interval '20 seconds' and user_id not in (select id from users where afk_fishing = true)`;
   }
 
   const rows = await db()`

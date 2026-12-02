@@ -1043,3 +1043,76 @@ a {
     display: none;
   }
 }
+
+.ranking {
+  width: min(1520px, 96vw);
+  margin: 0 auto 18px;
+  padding: 14px 16px;
+  background: linear-gradient(#0e2a44, #071523);
+  border: 2px solid #2a5b7d;
+  box-shadow: inset 0 0 0 2px #0a1f33, 0 4px 0 rgba(0, 0, 0, 0.4);
+  color: #dcecff;
+}
+
+.ranking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffd479;
+}
+
+.ranking-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 14px;
+}
+
+.ranking-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #1f4a6b;
+  font-size: 13px;
+}
+
+.ranking-pos {
+  font-family: var(--pixel);
+  color: #7fa0b8;
+}
+
+.ranking-name {
+  font-weight: 700;
+  color: #eaf4ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranking-fish {
+  font-family: var(--pixel);
+  color: #9bd1ff;
+}
+
+.ranking-best {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #b7cfe6;
+  opacity: 0.85;
+}
+
+.ranking-empty {
+  margin: 0;
+  color: #b7cfe6;
+  font-size: 13px;
+}

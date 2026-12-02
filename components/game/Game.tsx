@@ -28,6 +28,7 @@ type Me = {
   look: LookLike;
   fishCaught: number;
   bestFish: string | null;
+  afkFishing: boolean;
 };
 
 type Peer = {
@@ -118,6 +119,8 @@ export default function Game({ me }: { me: Me }) {
   const [peers, setPeers] = useState<Peer[]>([]);
   const [chatText, setChatText] = useState("");
   const [myFish, setMyFish] = useState(me.fishCaught);
+  const [afk, setAfk] = useState(me.afkFishing);
+  const afkRef = useRef(me.afkFishing);
   const [hint, setHint] = useState(DEFAULT_HINT);
   const [bite, setBite] = useState(false);
   const [fishing, setFishing] = useState(false);
@@ -329,6 +332,33 @@ export default function Game({ me }: { me: Me }) {
     [appendChat, chatText, me.username],
   );
 
+  const toggleAfk = useCallback(async () => {
+    const next = !afk;
+    try {
+      const response = await fetch("/api/afk/toggle", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: next }),
+      });
+      if (!response.ok) return;
+      setAfk(next);
+      afkRef.current = next;
+      if (next) {
+        stateRef.current = "fish";
+        fishAtRef.current = Date.now();
+        setFishing(true);
+        showHint("Pesca AFK ativada. Você continua pescando mesmo offline.", 0);
+      } else {
+        stateRef.current = "idle";
+        fishAtRef.current = null;
+        setFishing(false);
+        showHint("Pesca AFK desativada.");
+      }
+    } catch {
+      showHint("Não foi possível mudar a pesca AFK.");
+    }
+  }, [afk, showHint]);
+
   const logout = useCallback(async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -440,7 +470,7 @@ export default function Game({ me }: { me: Me }) {
         path: route ? route.path : [],
         pathAgeMs: route ? Math.min(120000, performance.now() - route.startedAt) : 0,
         dir: dirRef.current,
-        state: stateRef.current,
+        state: afkRef.current && stateRef.current !== "walk" ? "fish" : stateRef.current,
         fishAgeMs: fishAtRef.current ? Date.now() - fishAtRef.current : null,
         chat: pendingChatRef.current,
       };
@@ -703,9 +733,15 @@ export default function Game({ me }: { me: Me }) {
             maxLength={70}
             aria-label="Mensagem do chat"
           />
+          <button type="submit" className="btn btn-primary btn-small">
+            Enviar
+          </button>
         </form>
         <button type="button" className="btn btn-primary" onClick={() => chatInputRef.current?.focus()}>
           Falar
+        </button>
+        <button type="button" className={afk ? "btn btn-primary" : "btn"} onClick={toggleAfk}>
+          {afk ? "AFK on" : "AFK off"}
         </button>
         <button type="button" className="btn btn-blue" onClick={fishButton}>
           {bite ? "Puxar!" : fishing ? "Recolher" : "Pescar"}
