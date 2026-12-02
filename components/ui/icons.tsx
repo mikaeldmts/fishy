@@ -131,6 +131,17 @@ export function ChestIcon(props: IconProps) {
   );
 }
 
+/** Casinha — fornalha, cama e um teto. */
+export function HomeIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M8 1 1 8h2v6h4V9h2v5h4V8h2L8 1z" opacity="0.45" transform="translate(0 1)" />
+      <path d="M8 2 2 8h2v6h3V9h2v5h3V8h2L8 2z" />
+      <rect x="7" y="10" width="2" height="4" fill="#fdf6e3" opacity="0.8" />
+    </Base>
+  );
+}
+
 export function BoltIcon(props: IconProps) {
   return (
     <Base {...props}>

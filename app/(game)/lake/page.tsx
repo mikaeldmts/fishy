@@ -3,6 +3,10 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { LakeClient } from "@/components/game/LakeClient";
 import { getCharacter } from "@/lib/characters";
+import { parseAfkPlan } from "@/lib/afkPlan";
+import { COOKED_ITEM_ID } from "@/lib/cooking";
+import { vitalsFrom } from "@/lib/vitals";
+import type { AfkReportView } from "@/components/game/AfkPlanner";
 import {
   nextHouseUpgrade,
   HOUSE_LEVELS,
@@ -88,6 +92,11 @@ export default async function LakePage() {
   });
 
   const casaAtual = HOUSE_LEVELS.find((level) => level.level === house.levelCasa) ?? HOUSE_LEVELS[0];
+  const vitals = vitalsFrom(user);
+  const crus = inventory
+    .filter((entry) => entry.item.tipo === "PEIXE")
+    .reduce((sum, entry) => sum + entry.quantidade, 0);
+  const assados = inventory.find((entry) => entry.itemId === COOKED_ITEM_ID)?.quantidade ?? 0;
 
   return (
     <LakeClient
@@ -153,6 +162,12 @@ export default async function LakePage() {
         nome: entry.achievement.nome,
         descricao: entry.achievement.descricao,
       }))}
+      hunger={vitals.hunger}
+      health={vitals.health}
+      crus={crus}
+      assados={assados}
+      afkPlan={parseAfkPlan(user.afkPlan)}
+      afkReport={(user.lastAfkReport as unknown as AfkReportView | null) ?? null}
     />
   );
 }

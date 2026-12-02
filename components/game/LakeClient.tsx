@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import PhaserGame from "./PhaserGame";
+import PhaserGame, { type SceneActivityType } from "./PhaserGame";
 import { Avatar } from "./Avatar";
+import { AfkPlanner, type AfkReportView } from "./AfkPlanner";
+import { VitalsCard } from "./VitalsCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -19,6 +21,8 @@ import {
   RodIcon,
   ShellIcon,
   SparkIcon,
+  HomeIcon,
+  BoltIcon,
   StarIcon,
   TrophyIcon,
   WavesIcon,
@@ -80,6 +84,12 @@ export interface LakeClientProps {
   casaAtual: { nome: string; beneficio: string };
   lakeAberto: { id: string; nome: string; membros: number; vagasMax: number } | null;
   conquistas: { nome: string; descricao: string }[];
+  hunger: number;
+  health: number;
+  crus: number;
+  assados: number;
+  afkPlan: import("@/lib/afkPlan").AfkPlan;
+  afkReport: AfkReportView | null;
 }
 
 interface DropView {
@@ -88,6 +98,19 @@ interface DropView {
   raridade: string;
   quantidade: number;
   precoBase: number;
+}
+
+interface ManualResponse {
+  drops: DropView[];
+  tentativas: number;
+  conchas: number;
+  xp: number;
+  levelAnterior: number;
+  level: number;
+  cooldown: number;
+  hunger: number;
+  health: number;
+  multiplicador: number;
 }
 
 interface CollectResponse {
@@ -114,6 +137,15 @@ export function LakeClient(props: LakeClientProps) {
   const [toast, setToast] = useState<string | null>(null);
   const [report, setReport] = useState<CollectResponse[] | null>(null);
   const [npc, setNpc] = useState<string | null>(null);
+  const [activity, setActivity] = useState<{ type: SceneActivityType; seq: number }>({ type: "idle", seq: 0 });
+  const [manual, setManual] = useState<ManualResponse | null>(null);
+  const [manualUntil, setManualUntil] = useState(0);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+
+  const trigger = (type: SceneActivityType) =>
+    setActivity((current) => ({ type, seq: current.seq + 1 }));
+
+  const manualRestante = Math.max(0, Math.ceil((manualUntil - now) / 1000));
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -174,11 +206,59 @@ export function LakeClient(props: LakeClientProps) {
       }
       setToast("Vara na água! Pode fechar a aba — o peixe continua entrando.");
       setBaitId("");
+      trigger("fish");
       router.refresh();
     } catch {
       setToast("Falha de conexão.");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const pescarManual = async () => {
+    setActionBusy("manual");
+    try {
+      const json = await post("/api/fishing/manual", { varaId });
+      if (!json.ok) {
+        setToast(json.error ?? "O peixe escapou. Tenta de novo.");
+        return;
+      }
+      setManual(json as ManualResponse);
+      setManualUntil(Date.now() + Number(json.cooldown ?? 6) * 1000);
+      trigger("fish");
+      router.refresh();
+    } catch {
+      setToast("Falha de conexão.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const venderPeixes = async () => {
+    setActionBusy("sell");
+    try {
+      trigger("sell");
+      const json = await post("/api/shop/sell-all", { tipos: ["PEIXE"] });
+      setToast(json.ok ? json.mensagem : json.error ?? "Nada para vender.");
+      if (json.ok) router.refresh();
+    } catch {
+      setToast("Falha de conexão.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const assarRapido = async () => {
+    setActionBusy("cook");
+    try {
+      trigger("cook");
+      const json = await post("/api/house/food", { action: "cook", quantidade: 6 });
+      setToast(json.ok ? json.mensagem : json.error ?? "A fornalha não acendeu.");
+      if (json.ok) router.refresh();
+    } catch {
+      setToast("Falha de conexão.");
+    } finally {
+      setActionBusy(null);
     }
   };
 
@@ -191,6 +271,7 @@ export function LakeClient(props: LakeClientProps) {
         return;
       }
       setReport(json.reports ?? []);
+      trigger("fish");
       router.refresh();
     } catch {
       setToast("Falha de conexão.");
@@ -309,6 +390,7 @@ export function LakeClient(props: LakeClientProps) {
               levelLago={props.levelLago}
               nickname={props.nick}
               active={sessions.length > 0}
+              activity={activity}
             />
 
             <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
@@ -327,44 +409,87 @@ export function LakeClient(props: LakeClientProps) {
             <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
               <div className="hidden rounded-md border-2 border-black/70 bg-[#061117]/85 px-2.5 py-1.5 backdrop-blur-sm sm:block">
                 <p className="font-display text-[10px] uppercase tracking-[0.16em] text-water-100/70">
-                  {sessions.length > 0 ? "maior rede na água" : "nenhuma rede na água"}
+                  agora na beira
                 </p>
                 <p className="font-display text-sm text-cream">
-                  {sessions.length > 0 ? formatDuration(totalHoras) : "Arremesse para começar"}
+                  {activity.type === "fish"
+                    ? "pescando manualmente"
+                    : activity.type === "sell"
+                      ? "vendendo na lojinha"
+                      : activity.type === "cook"
+                        ? "assando na forja"
+                        : activity.type === "eat"
+                          ? "comendo na casinha"
+                          : "passeando pela beira"}
+                </p>
+                <p className="mt-0.5 text-[10px] text-water-100/55">
+                  manual = 2 tentativas + raro; AFK = 1 por ciclo
                   {totalPendente > 0 && (
-                    <span className="ml-2 text-gold-300">+{formatNumber(totalPendente)} peixes</span>
+                    <span className="ml-1 text-gold-300">· {formatNumber(totalPendente)} prontos</span>
                   )}
                 </p>
               </div>
 
-              {totalPendente > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {totalPendente > 0 && (
+                  <button onClick={() => coletar()} disabled={busy === "coletar"} className="pixel-btn pixel-btn-gold">
+                    <ChestIcon size={15} />
+                    {busy === "coletar" ? "Recolhendo…" : `Coletar ${formatNumber(totalPendente)}`}
+                  </button>
+                )}
                 <button
-                  onClick={() => coletar()}
-                  disabled={busy === "coletar"}
-                  className="pixel-btn pixel-btn-gold"
-                >
-                  <ChestIcon size={15} />
-                  {busy === "coletar" ? "Recolhendo…" : `Coletar ${formatNumber(totalPendente)}`}
-                </button>
-              ) : (
-                <button
-                  onClick={pescar}
-                  disabled={busy === "pescar" || sessions.length >= props.slots}
+                  onClick={pescarManual}
+                  disabled={actionBusy === "manual" || manualRestante > 0}
                   className="pixel-btn pixel-btn-gold"
                 >
                   <RodIcon size={15} />
-                  {busy === "pescar" ? "Arremessando…" : "Arremessar"}
+                  {actionBusy === "manual"
+                    ? "Arremessando…"
+                    : manualRestante > 0
+                      ? `Manual em ${manualRestante}s`
+                      : "Pescar manual"}
                 </button>
-              )}
+              </div>
             </div>
+          </div>
+
+          {/* atalhos da beira: cada um move o avatar até o lugar certo */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button
+              onClick={pescarManual}
+              disabled={actionBusy === "manual" || manualRestante > 0}
+              className="pixel-btn pixel-btn-gold justify-center"
+            >
+              <RodIcon size={14} />
+              {manualRestante > 0 ? `manual ${manualRestante}s` : "Pescar manual"}
+            </button>
+            <button
+              onClick={venderPeixes}
+              disabled={actionBusy === "sell" || props.crus === 0}
+              className="pixel-btn pixel-btn-water justify-center"
+            >
+              <ShellIcon size={14} />
+              {actionBusy === "sell" ? "vendendo…" : `Vender ${props.crus}`}
+            </button>
+            <button
+              onClick={assarRapido}
+              disabled={actionBusy === "cook" || props.crus < 2}
+              className="pixel-btn pixel-btn-wood justify-center"
+            >
+              <BoltIcon size={14} />
+              {actionBusy === "cook" ? "assando…" : "Assar peixes"}
+            </button>
+            <Link href="/house" className="pixel-btn pixel-btn-ghost justify-center">
+              <HomeIcon size={14} /> Casinha
+            </Link>
           </div>
 
           {/* ------------------------------------------------------------ */}
           {/* toolbelt                                                     */}
           {/* ------------------------------------------------------------ */}
           <Card
-            title="Arremessar a vara"
-            eyebrow="Preparar a pescaria"
+            title="Rede AFK"
+            eyebrow="Pesca automática enquanto você vive"
             icon={<RodIcon size={16} />}
             subtitle={`${vara?.segundos ?? 0}s por tentativa nesta vara · até 12h de pesca acumulada por coleta`}
             action={
@@ -506,6 +631,47 @@ export function LakeClient(props: LakeClientProps) {
         {/* coluna lateral                                                 */}
         {/* -------------------------------------------------------------- */}
         <aside className="min-w-0 space-y-4">
+          <Card title="Corpo e fome" eyebrow="Comer mantém a vida e as recompensas" icon={<BoltIcon size={16} />}>
+            <VitalsCard
+              hunger={props.hunger}
+              health={props.health}
+              assados={props.assados}
+              crus={props.crus}
+              onChanged={() => {
+                trigger("eat");
+                router.refresh();
+              }}
+            />
+            <div className="mt-2 flex gap-1.5">
+              <Button
+                size="sm"
+                variant="wood"
+                onClick={assarRapido}
+                loading={actionBusy === "cook"}
+                disabled={props.crus < 2}
+                icon={<BoltIcon size={12} />}
+              >
+                Assar 6
+              </Button>
+              <Link href="/house" className="pixel-btn pixel-btn-ghost pixel-btn-sm">
+                <HomeIcon size={12} /> Ver fornalha
+              </Link>
+            </div>
+          </Card>
+
+          <Card title="Plano AFK" eyebrow="O que o avatar faz enquanto você está fora" icon={<ClockIcon size={16} />}>
+            <AfkPlanner
+              initialPlan={props.afkPlan}
+              initialReport={props.afkReport}
+              hunger={props.hunger}
+              crus={props.crus}
+              assados={props.assados}
+              sessoes={props.sessions.length}
+              compact
+              onChanged={() => router.refresh()}
+            />
+          </Card>
+
           <Card
             title="Minha casinha"
             eyebrow={props.casaAtual.nome}
@@ -676,6 +842,63 @@ export function LakeClient(props: LakeClientProps) {
           {toast}
         </div>
       )}
+
+      <Modal
+        open={Boolean(manual)}
+        onClose={() => setManual(null)}
+        title="Pescaria manual"
+        eyebrow="Arremesso consciente"
+        size="lg"
+      >
+        {manual && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="stat">
+                <p className="stat-value">{manual.drops.reduce((sum, drop) => sum + drop.quantidade, 0)}</p>
+                <p className="stat-label">peixes</p>
+              </div>
+              <div className="stat">
+                <p className="stat-value">+{formatNumber(manual.conchas)}</p>
+                <p className="stat-label">conchas</p>
+              </div>
+              <div className="stat">
+                <p className="stat-value">+{formatNumber(manual.xp)}</p>
+                <p className="stat-label">XP</p>
+              </div>
+              <div className="stat">
+                <p className="stat-value">{Math.round(manual.multiplicador * 100)}%</p>
+                <p className="stat-label">vigor</p>
+              </div>
+            </div>
+
+            <p className="rounded-lg border border-gold-500/30 bg-gold-400/10 px-3 py-2 text-[11px] text-gold-200">
+              Manual rende {manual.tentativas} tentativas por arremesso e mais chance de raro. Próximo em{" "}
+              {manual.cooldown}s. A fome foi para {manual.hunger}.
+            </p>
+
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {manual.drops.map((drop) => (
+                <li key={drop.itemId} className={`tile rarity-${drop.raridade} flex items-center gap-2 px-2.5 py-1.5`}>
+                  <span className="tile-sprite h-8 w-8 text-ink/60" data-rarity={drop.raridade}>
+                    <FishIcon size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                    {drop.quantidade}x {drop.nome}
+                  </span>
+                  <Badge rarity={drop.raridade}>{drop.raridade}</Badge>
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setManual(null)}>Fechar</Button>
+              <Link href="/house" className="pixel-btn pixel-btn-gold">
+                <BoltIcon size={13} /> Assar / comer
+              </Link>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={Boolean(report)}

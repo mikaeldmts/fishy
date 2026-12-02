@@ -134,7 +134,25 @@ const loja: SeedItem[] = [
   { id: "decor-estatua", nome: "Estátua do Pescador", descricao: "Decoração: homenagem a você mesmo.", raridade: "EPICO", tipo: "DECORACAO", precoBase: 5000, spriteUrl: "/sprites/decor.svg" },
 ];
 
-const todosOsItens = [...peixes, ...tesouros, ...materiais, ...loja];
+/* ------------------------------------------------------------------ */
+/* COMIDAS (produzidas na fornalha)                                    */
+/* ------------------------------------------------------------------ */
+const comidas: SeedItem[] = withSprite(
+  [
+    {
+      id: "peixe-assado",
+      nome: "Peixe Assado",
+      descricao: "Dourado na fornalha da casinha. Recupera fome e um pouco de vida.",
+      raridade: "COMUM",
+      tipo: "COMIDA",
+      precoBase: 45,
+      bioma: "TODOS",
+    },
+  ],
+  "/sprites/fish.svg",
+);
+
+const todosOsItens = [...peixes, ...tesouros, ...materiais, ...loja, ...comidas];
 
 const conquistas = [
   { id: "pescarias-100", nome: "Cem Redes", descricao: "Complete 100 pescarias (100 tentativas coletadas).", condicao: "100 tentativas coletadas", recompensaPerolas: 5 },

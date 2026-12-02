@@ -4,6 +4,7 @@ import { HUD } from "@/components/game/HUD";
 import { PageTransition } from "@/components/game/PageTransition";
 import { BrandMark } from "@/components/ui/icons";
 import { xpForNextLevel } from "@/lib/fishing";
+import { vitalsFrom } from "@/lib/vitals";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
   }
 
   const xp = xpForNextLevel(user.xp);
+  const vitals = vitalsFrom(user);
 
   return (
     <div className="game-shell flex min-h-screen flex-col">
@@ -47,6 +49,8 @@ export default async function GameLayout({ children }: { children: React.ReactNo
         isAdmin={user.role === "ADMIN"}
         characterId={user.characterId}
         skinId={user.skinId}
+        hunger={vitals.hunger}
+        health={vitals.health}
       />
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8 sm:pt-6">
         <PageTransition>{children}</PageTransition>

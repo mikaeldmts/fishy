@@ -13,6 +13,7 @@ import {
 } from "./fishing";
 import { rollLoot, type LootBucket, type LootDrop } from "./loot";
 import { evaluateAchievements, type UnlockedAchievement } from "./achievements";
+import { foodMultiplier, vitalsFrom } from "./vitals";
 
 /** Bônus de isca (temporário, consumido no início da sessão). */
 const BAIT_BONUS: Record<string, { raro?: number; tesouro?: number }> = {
@@ -33,6 +34,7 @@ export interface CollectReport {
   perolas: number;
   levelAnterior: number;
   level: number;
+  vigor: number;
   rarest: LootDrop | null;
   bonusColetivo?: string;
   boss?: { nome: string; derrotado: boolean } | null;
@@ -94,9 +96,11 @@ export async function collectSession(userId: string, sessionId: string): Promise
   });
 
   const multiplicador = doubleReward ? 2 : 1;
+  const vitals = vitalsFrom(user);
+  const vigor = foodMultiplier(vitals);
   const valorBase = result.drops.reduce((sum, drop) => sum + drop.precoBase * drop.quantidade, 0);
-  const xpGanho = Math.round(tentativas * 2 * character.modificadores.xp * (doubleReward ? 1.5 : 1));
-  const conchasGanhas = Math.max(1, Math.round(valorBase * 0.18 * multiplicador));
+  const xpGanho = Math.round(tentativas * 2 * character.modificadores.xp * (doubleReward ? 1.5 : 1) * vigor);
+  const conchasGanhas = Math.max(1, Math.round(valorBase * 0.18 * multiplicador * vigor));
 
   // Boss do Lago (30+ membros)
   let boss: CollectReport["boss"] = null;
@@ -194,6 +198,7 @@ export async function collectSession(userId: string, sessionId: string): Promise
     perolas: perolas + conquistas.reduce((sum, c) => sum + c.perolas, 0),
     levelAnterior,
     level: levelFinal,
+    vigor,
     rarest: result.rarest,
     bonusColetivo,
     boss,

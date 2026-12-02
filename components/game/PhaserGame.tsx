@@ -15,6 +15,13 @@ export interface GhostPlayer {
   pescando?: boolean;
 }
 
+export type SceneActivityType = "idle" | "fish" | "sell" | "cook" | "eat";
+
+export interface SceneActivity {
+  type: SceneActivityType;
+  seq: number;
+}
+
 export interface PhaserGameProps {
   mode?: "lake" | "collective" | "visit";
   characterId: string;
@@ -26,6 +33,7 @@ export interface PhaserGameProps {
   ghosts?: GhostPlayer[];
   nickname?: string;
   active?: boolean;
+  activity?: SceneActivity;
   className?: string;
 }
 
@@ -112,12 +120,15 @@ export default function PhaserGame({
   ghosts = [],
   nickname,
   active = false,
+  activity,
   className,
 }: PhaserGameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const ghostsRef = useRef(ghosts);
   ghostsRef.current = ghosts;
+  const activityRef = useRef<SceneActivity | undefined>(activity);
+  activityRef.current = activity;
   const ghostKey = useMemo(
     () =>
       ghosts
@@ -480,16 +491,16 @@ export default function PhaserGame({
 
             // deck
             const deck = scene.add.graphics().setDepth(11);
-            const deckX = 300;
-            const deckW = 560;
+            const deckX = 28;
+            const deckW = 904;
             deck.fillStyle(0x05040a, 0.35).fillRect(deckX + 8, dockY + 12, deckW, 10);
-            for (let i = 0; i < 28; i++) {
+            for (let i = 0; i < Math.ceil(deckW / 20); i++) {
               deck.fillStyle(i % 2 === 0 ? 0xa97f5c : 0x8f6849, 1);
               deck.fillRect(deckX + i * 20, dockY, 20, 16);
               deck.fillStyle(0x6b4a35, 1).fillRect(deckX + i * 20, dockY + 14, 20, 3);
             }
             deck.fillStyle(0xffffff, 0.16).fillRect(deckX, dockY, deckW, 2);
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 7; i++) {
               deck.fillStyle(0x5a3a26, 1).fillRect(deckX + 30 + i * 132, dockY + 16, 7, 30);
               deck.fillStyle(0x3f2a1c, 1).fillRect(deckX + 30 + i * 132, dockY + 42, 7, 4);
             }
@@ -513,7 +524,102 @@ export default function PhaserGame({
               scene.tweens.add({ targets: glow, alpha: 0.26, scale: 1.18, duration: 2100 + x, yoyo: true, repeat: -1 });
             };
             addLantern(deckX + 46, dockY);
-            addLantern(deckX + 500, dockY);
+            addLantern(deckX + 804, dockY);
+
+            /* ---------------------------------------------------------- */
+            /* lojinha, forja e pontos de passeio                          */
+            /* ---------------------------------------------------------- */
+            const fishX = 556;
+            const shopX = 846;
+            const forgeX = 248;
+            const homeX = 178;
+
+            // lojinha da beira
+            const stall = scene.add.graphics().setDepth(13);
+            stall.fillStyle(0x05040a, 0.4).fillRect(shopX - 74, dockY + 10, 148, 8);
+            stall.fillStyle(0x6b4a35, 1).fillRect(shopX - 66, dockY - 62, 5, 64);
+            stall.fillStyle(0x6b4a35, 1).fillRect(shopX + 61, dockY - 62, 5, 64);
+            stall.fillStyle(0x8a5a3b, 1).fillRect(shopX - 70, dockY - 38, 140, 12);
+            stall.fillStyle(0xa97f5c, 1).fillRect(shopX - 70, dockY - 38, 140, 3);
+            stall.fillStyle(0x4a3022, 1).fillRect(shopX - 66, dockY - 26, 132, 26);
+            // toldo listrado
+            for (let i = 0; i < 7; i++) {
+              stall.fillStyle(i % 2 === 0 ? 0xf3a7c9 : 0xf7f1ff, 1);
+              stall.fillRect(shopX - 74 + i * 21, dockY - 72, 21, 10);
+              stall.fillRect(shopX - 74 + i * 21, dockY - 62, 21, 4);
+            }
+            stall.fillStyle(0x5a2740, 1).fillRect(shopX - 74, dockY - 76, 148, 4);
+            // peixinhos na bancada
+            stall.fillStyle(0x9ad7e6, 1).fillRect(shopX - 40, dockY - 34, 16, 6);
+            stall.fillStyle(0xffb7a0, 1).fillRect(shopX - 8, dockY - 35, 14, 7);
+            stall.fillStyle(0xc4b5fd, 1).fillRect(shopX + 26, dockY - 33, 15, 5);
+            // caixotes
+            stall.fillStyle(0x8f6849, 1).fillRect(shopX - 52, dockY - 8, 24, 10);
+            stall.fillStyle(0x6b4a35, 1).fillRect(shopX - 52, dockY - 8, 24, 2);
+            stall.fillStyle(0x8f6849, 1).fillRect(shopX - 18, dockY - 6, 18, 8);
+            const stallGlow = scene.add.circle(shopX, dockY - 84, 34, 0xffd166, 0.12).setDepth(12).setBlendMode(Phaser.BlendModes.ADD);
+            scene.tweens.add({ targets: stallGlow, alpha: 0.24, scale: 1.12, duration: 3200, yoyo: true, repeat: -1 });
+
+            // atendente da lojinha (fica atrás do balcão)
+            const keeper = scene.add.graphics().setDepth(12);
+            keeper.fillStyle(0x2a1f36, 0.35).fillEllipse(shopX + 12, dockY - 24, 26, 6);
+            keeper.fillStyle(0x6b4a74, 1).fillRect(shopX + 4, dockY - 50, 16, 24);
+            keeper.fillStyle(0xf7ecd9, 1).fillRect(shopX + 3, dockY - 58, 18, 9);
+            keeper.fillStyle(0x3a2b45, 1).fillRect(shopX + 5, dockY - 54, 3, 3);
+            keeper.fillStyle(0x3a2b45, 1).fillRect(shopX + 15, dockY - 54, 3, 3);
+            keeper.fillStyle(0xffb7a0, 1).fillRect(shopX + 8, dockY - 49, 7, 2);
+            keeper.fillStyle(0xffd166, 0.9).fillRect(shopX + 6, dockY - 62, 14, 4);
+            scene.tweens.add({
+              targets: keeper,
+              y: 2,
+              duration: 1800,
+              yoyo: true,
+              repeat: -1,
+              ease: "Sine.easeInOut",
+            });
+
+            // fornalha ao ar livre
+            const forge = scene.add.graphics().setDepth(13);
+            forge.fillStyle(0x05040a, 0.4).fillRect(forgeX - 34, dockY + 10, 72, 8);
+            forge.fillStyle(0x4a4350, 1).fillRect(forgeX - 30, dockY - 52, 60, 56);
+            forge.fillStyle(0x5f5668, 1).fillRect(forgeX - 34, dockY - 56, 68, 6);
+            forge.fillStyle(0x2c2734, 1).fillRect(forgeX - 18, dockY - 36, 36, 26);
+            forge.fillStyle(0xff9a4c, 1).fillRect(forgeX - 13, dockY - 27, 26, 17);
+            forge.fillStyle(0xffd166, 1).fillRect(forgeX - 7, dockY - 22, 14, 12);
+            forge.fillStyle(0x3a2b45, 1).fillRect(forgeX - 6, dockY - 86, 12, 30);
+            forge.fillStyle(0x2c2734, 1).fillRect(forgeX - 10, dockY - 90, 20, 5);
+            const forgeGlow = scene.add.circle(forgeX, dockY - 20, 48, 0xff8a4c, 0.16).setDepth(12).setBlendMode(Phaser.BlendModes.ADD);
+            scene.tweens.add({ targets: forgeGlow, alpha: 0.34, scale: 1.1, duration: 1700, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            scene.add.particles(forgeX - 4, dockY - 92, "fy-spark", {
+              speedY: { min: -22, max: -10 },
+              speedX: { min: -6, max: 8 },
+              lifespan: 2400,
+              frequency: 620,
+              quantity: 1,
+              scale: { start: 1.5, end: 0 },
+              alpha: { start: 0.25, end: 0 },
+              tint: 0xd8cfe8,
+            }).setDepth(13);
+
+            const sign = (x: number, y: number, text: string, color = "#f7f4ff") => {
+              const label = scene.add
+                .text(x, y, text, {
+                  fontFamily: PLATE_FONT,
+                  fontSize: "9px",
+                  fontStyle: "800",
+                  color,
+                  backgroundColor: "#0b0912",
+                  padding: { x: 5, y: 2 },
+                })
+                .setOrigin(0.5, 0.5)
+                .setDepth(24)
+                .setAlpha(0.9);
+              return label;
+            };
+            sign(shopX, dockY - 92, "LOJINHA", "#ffd166");
+            sign(forgeX, dockY - 104, "FORJA", "#ffb18a");
+            sign(homeX, dockY - 2, "CASINHA", "#c4b5fd");
+            sign(fishX, dockY - 2, "PESCA", "#a5f3fc");
 
             // balde e caixa no deck
             const props = scene.add.graphics().setDepth(13);
@@ -571,9 +677,18 @@ export default function PhaserGame({
             /* ---------------------------------------------------------- */
             /* personagens                                                 */
             /* ---------------------------------------------------------- */
-            const playerX = deckX + 328;
-            const playerFoot = dockY + 2;
-            const playerHeight = 176;
+            let playerX = fishX;
+            const playerFoot = dockY + 15;
+            const playerHeight = 86;
+            let playerSprite: any = null;
+            let playerPlate: any = null;
+            let playerShadow: any = null;
+            let playerGlow: any = null;
+            let playerEmitter: any = null;
+            let walkTween: any = null;
+            let walking = false;
+            let playerAction: SceneActivityType | "walk" = active ? "fish" : "idle";
+            let seenActivity = activityRef.current?.seq ?? 0;
 
             type SpriteSpec = {
               characterId: string;
@@ -607,7 +722,7 @@ export default function PhaserGame({
             ghostList.forEach((ghost, index) => {
               const slot = ghostSlots[index] ?? [60 + index * 80, index % 2];
               const deep = slot[1] % 2 === 0;
-              const h = deep ? 118 : 104;
+              const h = deep ? 52 : 46;
               specs.push({
                 characterId: ghost.characterId,
                 skinId: ghost.skinId,
@@ -615,10 +730,10 @@ export default function PhaserGame({
                 nick: ghost.nick,
                 level: ghost.level ?? 1,
                 x: slot[0],
-                foot: H - (deep ? 26 : 2),
+                foot: H - (deep ? 40 : 24),
                 height: h,
                 player: false,
-                bobX: slot[0] + 44 + (index % 3) * 10,
+                bobX: slot[0] + 28 + (index % 3) * 10,
                 bobY: horizon + 96 + (index % 4) * 18,
               });
             });
@@ -633,8 +748,8 @@ export default function PhaserGame({
               foot: playerFoot,
               height: playerHeight,
               player: true,
-              bobX: playerX + 166,
-              bobY: horizon + 142,
+              bobX: playerX + 96,
+              bobY: horizon + 132,
             });
 
             const loaders = new Map<string, (() => void)[]>();
@@ -679,7 +794,7 @@ export default function PhaserGame({
               const name = scene.add
                 .text(0, 0, spec.nick, {
                   fontFamily: PLATE_FONT,
-                  fontSize: spec.player ? "13px" : "11px",
+                  fontSize: spec.player ? "10px" : "8px",
                   fontStyle: "800",
                   color: "#f7f4ff",
                 })
@@ -689,22 +804,22 @@ export default function PhaserGame({
               const levelLabel = scene.add
                 .text(0, 0, `${spec.level}`, {
                   fontFamily: PLATE_FONT,
-                  fontSize: "9px",
+                  fontSize: "7px",
                   fontStyle: "800",
                   color: "#1b0a27",
                 })
                 .setOrigin(0.5, 0.5);
 
-              const chipW = Math.max(18, levelLabel.width + 7);
-              const width = Math.max(60, chipW + name.width + 16);
+              const chipW = Math.max(14, levelLabel.width + 5);
+              const width = Math.max(46, chipW + name.width + 12);
               const bg = scene.add.graphics();
-              bg.fillStyle(0x05040a, spec.player ? 0.9 : 0.76).fillRoundedRect(-width / 2, -10, width, 20, 7);
-              bg.lineStyle(1.5, spec.player ? 0xffd166 : aura, spec.player ? 1 : 0.75);
-              bg.strokeRoundedRect(-width / 2, -10, width, 20, 7);
-              bg.fillStyle(spec.player ? 0xffd166 : aura, 1).fillRoundedRect(-width / 2 + 2, -8, chipW, 16, 4);
-              bg.fillStyle(0xffffff, 0.18).fillRoundedRect(-width / 2 + 2, -8, chipW, 6, 3);
+              bg.fillStyle(0x05040a, spec.player ? 0.9 : 0.76).fillRoundedRect(-width / 2, -8, width, 16, 6);
+              bg.lineStyle(1.2, spec.player ? 0xffd166 : aura, spec.player ? 1 : 0.75);
+              bg.strokeRoundedRect(-width / 2, -8, width, 16, 6);
+              bg.fillStyle(spec.player ? 0xffd166 : aura, 1).fillRoundedRect(-width / 2 + 1.5, -6.5, chipW, 13, 3);
+              bg.fillStyle(0xffffff, 0.18).fillRoundedRect(-width / 2 + 1.5, -6.5, chipW, 5, 2);
 
-              levelLabel.setPosition(-width / 2 + 2 + chipW / 2, 0);
+              levelLabel.setPosition(-width / 2 + 1.5 + chipW / 2, 0);
               name.setPosition(-width / 2 + chipW + 8, 0);
               plate.add([bg, levelLabel, name]);
 
@@ -730,13 +845,16 @@ export default function PhaserGame({
 
                 const shadow = scene.add.graphics().setDepth(spec.player ? 18 : 14);
                 shadow.fillStyle(0x05040a, spec.player ? 0.4 : 0.28);
-                shadow.fillEllipse(spec.x, spec.foot + 1, spec.height * 0.34, spec.height * 0.08);
+                shadow.fillEllipse(0, 1, spec.height * 0.34, spec.height * 0.08);
+                shadow.setPosition(spec.x, spec.foot);
 
                 if (spec.player) {
+                  playerShadow = shadow;
                   const glow = scene.add
                     .ellipse(spec.x, spec.foot - spec.height * 0.45, spec.height * 0.62, spec.height * 0.95, aura, 0.1)
                     .setDepth(12)
                     .setBlendMode(Phaser.BlendModes.ADD);
+                  playerGlow = glow;
                   scene.tweens.add({
                     targets: glow,
                     alpha: 0.22,
@@ -752,6 +870,7 @@ export default function PhaserGame({
                 const sprite = scene.add.image(spec.x, spec.foot, key).setOrigin(0.5, 1);
                 sprite.setDisplaySize(spec.height * 0.8, spec.height);
                 sprite.setDepth(spec.player ? 20 : 15 + specIndex * 0.01);
+                if (spec.player) playerSprite = sprite;
 
                 scene.tweens.add({
                   targets: sprite,
@@ -763,14 +882,18 @@ export default function PhaserGame({
                 });
 
                 const plate = buildPlate(spec, aura, spec.player ? 32 : 28);
-                scene.tweens.add({
-                  targets: plate,
-                  y: plate.y - 2,
-                  duration: 1600 + specIndex * 90,
-                  yoyo: true,
-                  repeat: -1,
-                  ease: "Sine.easeInOut",
-                });
+                if (spec.player) {
+                  playerPlate = plate;
+                } else {
+                  scene.tweens.add({
+                    targets: plate,
+                    y: plate.y - 2,
+                    duration: 1600 + specIndex * 90,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: "Sine.easeInOut",
+                  });
+                }
 
                 if (spec.player) {
                   // vara + linha desenhadas no loop
@@ -813,9 +936,141 @@ export default function PhaserGame({
                   }
                   if (skin.particulas === "fire") config.gravityY = -10;
                   if (skin.particulas === "bubbles" || skin.particulas === "confetti") config.blendMode = "NORMAL";
-                  scene.add.particles(spec.x, spec.foot, "fy-spark", config).setDepth(19);
+                  const emitter = scene.add.particles(spec.x, spec.foot, "fy-spark", config).setDepth(19);
+                  if (spec.player) playerEmitter = emitter;
                 }
               });
+            });
+
+            /* ---------------------------------------------------------- */
+            /* vida na beira: andar e agir                                 */
+            /* ---------------------------------------------------------- */
+            const say = (text: string, x: number, y: number) => {
+              if (destroyed) return;
+              const bubble = scene.add
+                .text(x, y, text, {
+                  fontFamily: PLATE_FONT,
+                  fontSize: "10px",
+                  fontStyle: "700",
+                  color: "#0b0912",
+                  backgroundColor: "#f7f4ff",
+                  padding: { x: 6, y: 3 },
+                })
+                .setOrigin(0.5, 1)
+                .setDepth(46)
+                .setAlpha(0);
+              scene.tweens.add({
+                targets: bubble,
+                alpha: 1,
+                y: y - 10,
+                duration: 260,
+                yoyo: true,
+                hold: 2100,
+                onComplete: () => bubble.destroy(),
+              });
+            };
+
+            const coins = scene.add.particles(0, 0, "fy-spark", {
+              speed: { min: 30, max: 80 },
+              angle: { min: 220, max: 320 },
+              gravityY: 140,
+              lifespan: 900,
+              scale: { start: 1.4, end: 0 },
+              tint: [0xffd166, 0xfff3b0, 0xff8fbd],
+              emitting: false,
+              quantity: 1,
+            }).setDepth(24);
+
+            const walkTo = (x: number, onArrive?: () => void) => {
+              if (!playerSprite) {
+                playerX = x;
+                onArrive?.();
+                return;
+              }
+              const distance = Math.abs(playerSprite.x - x);
+              if (distance < 3) {
+                onArrive?.();
+                return;
+              }
+              walking = true;
+              playerAction = "walk";
+              playerSprite.setFlipX(x < playerSprite.x);
+              walkTween?.stop();
+              walkTween = scene.tweens.add({
+                targets: playerSprite,
+                x,
+                duration: Math.min(2400, 420 + distance * 3.4),
+                ease: "Sine.easeInOut",
+                onComplete: () => {
+                  if (destroyed) return;
+                  walking = false;
+                  playerX = playerSprite.x;
+                  onArrive?.();
+                },
+              });
+            };
+
+            const performActivity = (type: SceneActivityType) => {
+              if (!playerSprite) return;
+              if (type === "idle") {
+                playerAction = "idle";
+                return;
+              }
+              const destino =
+                type === "fish" ? fishX : type === "sell" ? shopX - 34 : type === "cook" ? forgeX + 42 : homeX;
+              const viagem =
+                type === "fish"
+                  ? "indo para a beirada pescar…"
+                  : type === "sell"
+                    ? "levando os peixes para a lojinha…"
+                    : type === "cook"
+                      ? "voltando para acender a forja…"
+                      : "entrando na casinha para comer…";
+              say(viagem, playerSprite.x, playerFoot - playerHeight - 26);
+              walkTo(destino, () => {
+                if (destroyed) return;
+                if (type === "fish") {
+                  playerAction = "fish";
+                  say("vara na água… agora é esperar", playerSprite.x, playerFoot - playerHeight - 26);
+                  scene.time.delayedCall(520, () => {
+                    if (!destroyed) splash.explode(6, state.bobber.x || playerSprite.x + 90, state.bobber.y || horizon + 132);
+                  });
+                  return;
+                }
+                playerAction = "idle";
+                if (type === "sell") {
+                  say("peixinhos vendidos! +conchas", playerSprite.x, playerFoot - playerHeight - 26);
+                  coins.explode(10, playerSprite.x + 14, playerFoot - 24);
+                } else if (type === "cook") {
+                  say("fogo aceso: peixe assando", playerSprite.x, playerFoot - playerHeight - 26);
+                  coins.explode(6, forgeX, dockY - 24);
+                } else {
+                  say("comendo quentinho na casinha", playerSprite.x, playerFoot - playerHeight - 26);
+                }
+                scene.time.delayedCall(4200, () => {
+                  if (!destroyed && playerAction !== "fish" && !walking) playerAction = "idle";
+                });
+              });
+            };
+
+            // passeio ambiente: a beira nunca fica parada
+            scene.time.addEvent({
+              delay: 13000,
+              loop: true,
+              callback: () => {
+                if (destroyed || walking || !playerSprite || playerAction !== "idle") return;
+                if (activityRef.current && activityRef.current.seq !== seenActivity) return;
+                const spots = [fishX, shopX - 34, forgeX + 42, homeX];
+                const alvo = spots[Math.floor(Math.random() * spots.length)];
+                if (Math.abs(playerSprite.x - alvo) < 24) return;
+                say("passeando pela beira…", playerSprite.x, playerFoot - playerHeight - 26);
+                walkTo(alvo, () => {
+                  if (destroyed) return;
+                  playerAction = "idle";
+                  if (Math.abs(playerSprite.x - (shopX - 34)) < 8) say("conferindo a lojinha…", playerSprite.x, playerFoot - playerHeight - 26);
+                  else if (Math.abs(playerSprite.x - (forgeX + 42)) < 8) say("a forja tá quentinha", playerSprite.x, playerFoot - playerHeight - 26);
+                });
+              },
             });
 
             /* ---------------------------------------------------------- */
@@ -942,26 +1197,52 @@ export default function PhaserGame({
               aurora.x = Math.sin(t * 0.08) * 14;
               duck.rotation = Math.sin(t * 1.1) * 0.04;
 
-              const bobX = playerX + 166 + Math.sin(t * 0.9) * 4;
-              const bobY = horizon + 142 + Math.sin(t * 1.8) * 4;
+              // novas ordens vindas do React (pescar, vender, assar, comer)
+              const incoming = activityRef.current;
+              if (incoming && incoming.seq !== seenActivity) {
+                seenActivity = incoming.seq;
+                performActivity(incoming.type);
+              }
+
+              const px = playerSprite?.x ?? playerX;
+              const foot = playerSprite?.y ?? playerFoot;
+              const h = playerHeight;
+              const facing = playerSprite?.flipX ? -1 : 1;
+              const fishing = playerAction === "fish";
+
+              if (playerPlate && playerSprite) {
+                playerPlate.setPosition(Math.round(playerSprite.x), Math.round(playerSprite.y - h - 8));
+              }
+              if (playerShadow && playerSprite) {
+                playerShadow.setPosition(playerSprite.x, playerSprite.y + 1);
+              }
+              if (playerGlow && playerSprite) {
+                playerGlow.x = playerSprite.x;
+              }
+              if (playerEmitter && playerSprite) {
+                playerEmitter.setPosition(playerSprite.x, playerSprite.y);
+              }
+
+              const bobX = px + facing * h * 1.25 + Math.sin(t * 0.9) * 4;
+              const bobY = horizon + 132 + Math.sin(t * 1.8) * 4;
               state.bobber.x = bobX;
               state.bobber.y = bobY;
 
-              const handX = playerX + 34;
-              const handY = playerFoot - 70;
-              const tipX = playerX + 62;
-              const tipY = playerFoot - 158;
+              const handX = px + facing * h * 0.16;
+              const handY = foot - h * 0.46;
+              const tipX = px + facing * h * 0.5;
+              const tipY = foot - h * 0.98;
 
               rodGfx.clear();
-              rodGfx.lineStyle(3, 0x8f6849, 1).lineBetween(handX, handY, tipX, tipY);
-              rodGfx.lineStyle(2, 0xd8b394, 1).lineBetween(handX + 2, handY - 2, tipX, tipY + 2);
-              if (active) {
+              if (fishing) {
+                rodGfx.lineStyle(2, 0x8f6849, 1).lineBetween(handX, handY, tipX, tipY);
+                rodGfx.lineStyle(1.5, 0xd8b394, 1).lineBetween(handX + 1, handY - 1, tipX, tipY + 1);
                 rodGfx.lineStyle(1, 0xf7f4ff, 0.75).lineBetween(tipX, tipY, bobX, bobY);
-                rodGfx.fillStyle(0xff8fbd, 1).fillCircle(bobX, bobY, 4);
+                rodGfx.fillStyle(0xff8fbd, 1).fillCircle(bobX, bobY, 3.5);
                 rodGfx.fillStyle(0xf7f4ff, 1).fillRect(bobX - 1, bobY - 4, 2, 4);
                 rodGfx.lineStyle(1, 0xa5f3fc, 0.3);
-                rodGfx.strokeEllipse(bobX, bobY + 6, 30 + Math.sin(t * 2) * 8, 8);
-                rodGfx.strokeEllipse(bobX, bobY + 6, 52 + Math.cos(t * 1.4) * 10, 12);
+                rodGfx.strokeEllipse(bobX, bobY + 6, 24 + Math.sin(t * 2) * 7, 7);
+                rodGfx.strokeEllipse(bobX, bobY + 6, 42 + Math.cos(t * 1.4) * 9, 10);
               }
             };
 

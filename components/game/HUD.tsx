@@ -11,6 +11,7 @@ import {
   BrandMark,
   CartIcon,
   GemIcon,
+  HomeIcon,
   LogOutIcon,
   ShellIcon,
   UserIcon,
@@ -30,10 +31,13 @@ export interface HUDProps {
   isAdmin: boolean;
   characterId?: string | null;
   skinId?: string | null;
+  hunger: number;
+  health: number;
 }
 
 const links = [
   { href: "/lake", label: "Meu lago", Icon: FishIcon },
+  { href: "/house", label: "Casa", Icon: HomeIcon },
   { href: "/collective", label: "Coletivo", Icon: WavesIcon },
   { href: "/inventory", label: "Mochila", Icon: BagIcon },
   { href: "/shop", label: "Loja", Icon: CartIcon },
@@ -76,6 +80,8 @@ export function HUD({
   isAdmin,
   characterId,
   skinId,
+  hunger,
+  health,
 }: HUDProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -119,6 +125,26 @@ export function HUD({
                   />
                 </div>
                 <span className="font-display text-[9px] text-water-200/60">{xpPct}%</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="flex flex-1 items-center gap-1" title={`Fome ${hunger}/100`}>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold-300" />
+                  <span className="meter h-1 flex-1">
+                    <span
+                      className="meter-fill block h-full"
+                      style={{ width: `${Math.max(3, hunger)}%`, ["--meter" as string]: "#fbbf24" }}
+                    />
+                  </span>
+                </span>
+                <span className="flex flex-1 items-center gap-1" title={`Vida ${health}/100`}>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-coral-300" />
+                  <span className="meter h-1 flex-1">
+                    <span
+                      className="meter-fill block h-full"
+                      style={{ width: `${Math.max(3, health)}%`, ["--meter" as string]: "#fb7185" }}
+                    />
+                  </span>
+                </span>
               </div>
             </div>
           </div>
@@ -195,7 +221,7 @@ export function HUD({
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#07060d]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
         aria-label="Navegação mobile"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {links.map(({ href, label, Icon }) => {
             const active = isActive(href);
             return (

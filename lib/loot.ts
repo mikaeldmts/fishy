@@ -108,7 +108,9 @@ export function poolForBucket<T extends PoolItem>(
   bucket: LootBucket,
   bioma?: string | null,
 ): T[] {
-  const active = items.filter((i) => i.tipo !== "VARA" && i.tipo !== "ISCA" && i.tipo !== "SKIN" && i.tipo !== "DECORACAO");
+  const active = items.filter(
+    (i) => !["VARA", "ISCA", "SKIN", "DECORACAO", "COMIDA"].includes(i.tipo),
+  );
 
   let pool: T[];
   switch (bucket) {

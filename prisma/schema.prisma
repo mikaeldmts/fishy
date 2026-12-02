@@ -33,6 +33,7 @@ enum ItemType {
   ISCA
   SKIN
   DECORACAO
+  COMIDA
 }
 
 enum LakeStatus {
@@ -66,6 +67,13 @@ model User {
   streakDays         Int       @default(0)
   lastSeenAt         DateTime  @default(now())
   lastCollectedAt    DateTime?
+  hunger             Int       @default(80)
+  health             Int       @default(100)
+  vitalsAt           DateTime  @default(now())
+  lastManualAt       DateTime?
+  afkPlan            Json?
+  lastAfkRunAt       DateTime?
+  lastAfkReport      Json?
   createdAt          DateTime  @default(now())
 
   house             House?
