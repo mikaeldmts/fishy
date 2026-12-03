@@ -115,6 +115,12 @@ export function renderAvatarSvg(figureValue: string, options: AvatarOptions = {}
   const glassStyle = styleOf("he", figure);
   const accessoryStyle = styleOf("ca", figure);
 
+  // direção da cabeça: quando difere do corpo, o rosto olha para o lado
+  const bodyDir = ((Math.trunc(options.direction ?? 4) % 8) + 8) % 8;
+  const headDir = ((Math.trunc(options.headDirection ?? options.direction ?? 4) % 8) + 8) % 8;
+  const headDelta = (headDir - bodyDir + 8) % 8;
+  const headShift = headDelta === 0 ? 0 : headDelta <= 4 ? 2.5 : -2.5;
+
   const walking = action === "wlk";
   const sitting = action === "sit";
   const waving = action === "wav";
@@ -366,7 +372,7 @@ export function renderAvatarSvg(figureValue: string, options: AvatarOptions = {}
   // ---------------------------------------------------------------- rosto
   if (!g.back) {
     const eyeY = headY + 18;
-    const fx = g.faceShift;
+    const fx = g.faceShift + headShift;
     const wink = faceStyle === "wink";
     const serious = faceStyle === "serious" || faceStyle === "neutral";
     ellipse(headX + hw / 2 - 6 + fx, eyeY, 2.2, 3, "#2a2230");
@@ -496,7 +502,7 @@ export function renderAvatarSvg(figureValue: string, options: AvatarOptions = {}
   // ---------------------------------------------------------------- óculos
   if (glassStyle !== "none" && !g.back) {
     const eyeY = headY + 18;
-    const fx = g.faceShift;
+    const fx = g.faceShift + headShift;
     const lens = glassStyle === "sunglasses" ? "#26364a" : "rgba(220, 244, 255, 0.5)";
     const cx1 = headX + hw / 2 - 7 + fx;
     const cx2 = headX + hw / 2 + 7 + fx;
