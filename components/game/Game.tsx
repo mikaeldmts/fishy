@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BITE_MAX_MS,
@@ -9,6 +10,7 @@ import {
   STEP_MS,
   directionBetween,
   findPath,
+  ghostTile,
   isSeat,
   isWalkable,
   isWater,
@@ -19,21 +21,19 @@ import {
   type Tile,
 } from "@/lib/room";
 import type { AvatarAction } from "@/lib/habbo/avatar";
+import { avatarDataUri } from "@/lib/habbo/avatar";
+import { RARITY_LABEL, biomeOf, baitOf, catchIntervalMs, rodOf, type Item } from "@/lib/items";
+import type { AchievementView, AfkDigest, CollectiveEvent, Ghost, Player } from "@/lib/player";
+import { lakeUpgrade, levelProgress } from "@/lib/progress";
 import { useFishingRoom } from "@/hooks/useFishingRoom";
 import IsoRoom, { type RoomActor } from "./IsoRoom";
 import { HabboAvatar } from "./HabboAvatar";
+import ItemIcon from "./ItemIcon";
 import Wardrobe from "./Wardrobe";
 import Backpack, { type BackpackFish } from "./Backpack";
-
-type Me = {
-  id: number;
-  username: string;
-  figure: string;
-  coins: number;
-  fishCaught: number;
-  bestFish: string | null;
-  afkFishing: boolean;
-};
+import Shop from "./Shop";
+import Fisherman from "./Fisherman";
+import AfkDigestModal from "./AfkDigestModal";
 
 type PeerMotion = {
   tile: Tile;
@@ -48,11 +48,22 @@ type PeerMotion = {
 type Bubble = { key: string; playerId: string; text: string; at: number };
 type ChatEntry = { key: number; who: string; text: string; system?: boolean };
 type Phase = "idle" | "waiting" | "bite";
+type Modal = "none" | "wardrobe" | "backpack" | "shop" | "fisherman" | "digest" | "achievements";
+
+type CatchCard = {
+  id: number;
+  item: Pick<Item, "key" | "name" | "shape" | "palette" | "rarity" | "kind" | "description">;
+  size: number;
+  value: number;
+  xp: number;
+  multiplier: number;
+};
 
 const DEFAULT_HINT = "Clique no chão para andar · na água para pescar · Enter abre o chat";
 const BUBBLE_MS = 9000;
+const AFK_POLL_MS = 25_000;
 
-function walkPosition(path: Tile[], ageMs: number) {
+function walkingPosition(path: Tile[], ageMs: number) {
   if (path.length === 0) return { x: 0, y: 0, walking: false };
   if (path.length === 1) return { x: path[0].x, y: path[0].y, walking: false };
 
@@ -65,11 +76,7 @@ function walkPosition(path: Tile[], ageMs: number) {
   const t = (Math.max(0, ageMs) % STEP_MS) / STEP_MS;
   const a = path[index];
   const b = path[index + 1];
-  return {
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-    walking: true,
-  };
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, walking: true };
 }
 
 function actionToAvatar(action: PlayerAction): AvatarAction {
@@ -79,7 +86,7 @@ function actionToAvatar(action: PlayerAction): AvatarAction {
   return "std";
 }
 
-function waterNear(tile: Tile, radius = 3): Tile | null {
+function waterNear(tile: Tile, radius = 4): Tile | null {
   let best: Tile | null = null;
   let bestDistance = Infinity;
   for (let dx = -radius; dx <= radius; dx++) {
@@ -95,7 +102,36 @@ function waterNear(tile: Tile, radius = 3): Tile | null {
   return best;
 }
 
-export default function Game({ me, backpack: initialBackpack }: { me: Me; backpack: BackpackFish[] }) {
+function countdown(iso: string): string {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return "encerrado";
+  const hours = Math.floor(diff / 3_600_000);
+  const minutes = Math.floor((diff % 3_600_000) / 60_000);
+  return hours > 0 ? `${hours}h ${minutes}min` : `${minutes}min`;
+}
+
+function formatSince(iso: string | null): string {
+  if (!iso) return "agora";
+  const minutes = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}
+
+export default function Game({
+  me,
+  backpack: initialBackpack,
+  ghosts: initialGhosts,
+  event: initialEvent,
+  achievements,
+}: {
+  me: Player;
+  backpack: BackpackFish[];
+  ghosts: Ghost[];
+  event: CollectiveEvent;
+  achievements: AchievementView[];
+}) {
   const router = useRouter();
   const myId = String(me.id);
   const spawn = useMemo(() => spawnTile(me.id), [me.id]);
@@ -109,16 +145,18 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     dir: 4,
   });
 
-  const [figure, setFigure] = useState(me.figure);
-  const [coins, setCoins] = useState(me.coins);
-  const [fishCount, setFishCount] = useState(me.fishCaught);
+  const [player, setPlayer] = useState<Player>(me);
   const [backpack, setBackpack] = useState<BackpackFish[]>(initialBackpack);
-  const [afk, setAfk] = useState(me.afkFishing);
-  const [modal, setModal] = useState<"none" | "wardrobe" | "backpack">("none");
+  const [ghosts, setGhosts] = useState<Ghost[]>(initialGhosts);
+  const [event, setEvent] = useState<CollectiveEvent>(initialEvent);
+  const [board, setBoard] = useState<AchievementView[]>(achievements);
+  const [modal, setModal] = useState<Modal>(me.afkDigest && !me.afkDigest.collected ? "digest" : "none");
+  const [digest, setDigest] = useState<AfkDigest | null>(me.afkDigest);
   const [chatText, setChatText] = useState("");
   const [hint, setHint] = useState(DEFAULT_HINT);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone?: string }[]>([]);
+  const [catchCard, setCatchCard] = useState<CatchCard | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [chatLog, setChatLog] = useState<ChatEntry[]>([]);
   const [, setTick] = useState(0);
@@ -133,13 +171,26 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
   const seenChatRef = useRef<Set<string>>(new Set());
   const firstChatRef = useRef(true);
   const logKeyRef = useRef(1);
+  const toastKeyRef = useRef(1);
   const biteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const escapeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const catchCardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const chatLogRef = useRef<HTMLDivElement>(null);
   const afkRef = useRef(me.afkFishing);
+  const playerRef = useRef(player);
+  playerRef.current = player;
+
+  const figure = player.figure;
+  const afk = player.afkFishing;
+  const lake = lakeUpgrade(player.lakeLevel);
+  const nextLake = lakeUpgrade(player.lakeLevel + 1);
+  const rod = rodOf(player.rod);
+  const bait = baitOf(player.bait);
+  const biome = biomeOf(player.biome);
+  const level = levelProgress(player.xp);
+  const intervalSeconds = Math.round(catchIntervalMs(player.rod, player.bait) / 1000);
 
   const goPhase = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -152,8 +203,16 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
 
   const pushBubble = useCallback((playerId: string, text: string) => {
     setBubbles((list) =>
-      [...list.slice(-14), { key: `${playerId}-${Date.now()}-${Math.random()}`, playerId, text, at: Date.now() }].slice(-24),
+      [...list.slice(-14), { key: `${playerId}-${Date.now()}-${Math.random()}`, playerId, text, at: Date.now() }].slice(
+        -24,
+      ),
     );
+  }, []);
+
+  const showToast = useCallback((text: string, tone?: string) => {
+    const id = toastKeyRef.current++;
+    setToasts((list) => [...list.slice(-3), { id, text, tone }]);
+    setTimeout(() => setToasts((list) => list.filter((toast) => toast.id !== id)), 4200);
   }, []);
 
   const showHint = useCallback((text: string, resetAfter = 5200) => {
@@ -162,22 +221,24 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     hintTimerRef.current = resetAfter > 0 ? setTimeout(() => setHint(DEFAULT_HINT), resetAfter) : null;
   }, []);
 
-  const showToast = useCallback((text: string) => {
-    setToast({ id: Date.now(), text });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(null), 3400);
+  const clearFishTimers = useCallback(() => {
+    if (biteTimerRef.current) clearTimeout(biteTimerRef.current);
+    if (escapeTimerRef.current) clearTimeout(escapeTimerRef.current);
+    biteTimerRef.current = null;
+    escapeTimerRef.current = null;
   }, []);
 
-  const clearFishTimers = useCallback(() => {
-    if (biteTimerRef.current) {
-      clearTimeout(biteTimerRef.current);
-      biteTimerRef.current = null;
-    }
-    if (escapeTimerRef.current) {
-      clearTimeout(escapeTimerRef.current);
-      escapeTimerRef.current = null;
-    }
-  }, []);
+  const applyPlayer = useCallback(
+    (next: Player | null | undefined) => {
+      if (!next) return;
+      const previousLevel = playerRef.current.level;
+      setPlayer(next);
+      if (next.level > previousLevel) {
+        showToast(`Nível ${next.level}! ${next.levelTitle}`, "level");
+      }
+    },
+    [showToast],
+  );
 
   const stopFishing = useCallback(
     (bubbleText?: string, silent = false) => {
@@ -197,12 +258,12 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
       clearFishTimers();
       dirRef.current = face;
       actionRef.current = "crr";
-      afkRef.current = false;
       goPhase("waiting");
-      room.setAction("fish", { dir: face, x: shore.x, y: shore.y });
+      room.setAction(afkRef.current ? "afk" : "fish", { dir: face, x: shore.x, y: shore.y });
       showHint("Linha na água… espera o bote.", 0);
 
-      const wait = BITE_MIN_MS + Math.random() * (BITE_MAX_MS - BITE_MIN_MS);
+      const speed = catchIntervalMs(playerRef.current.rod, playerRef.current.bait) / 9000;
+      const wait = (BITE_MIN_MS + Math.random() * (BITE_MAX_MS - BITE_MIN_MS)) / Math.max(0.6, speed);
       biteTimerRef.current = setTimeout(() => {
         if (phaseRef.current !== "waiting") return;
         goPhase("bite");
@@ -231,7 +292,6 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
       goPhase("idle");
       routeRef.current = { path: [from, ...path], startedAt: performance.now(), onArrive };
       actionRef.current = "wlk";
-      afkRef.current = false;
       room.moveTo(target.x, target.y);
       return true;
     },
@@ -245,7 +305,7 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     clearFishTimers();
     goPhase("idle");
     actionRef.current = "std";
-    room.setAction("idle", { dir: dirRef.current, x: shore.x, y: shore.y });
+    room.setAction(afkRef.current ? "afk" : "idle", { dir: dirRef.current, x: shore.x, y: shore.y });
 
     try {
       const response = await fetch("/api/fish/catch", {
@@ -258,43 +318,76 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
         return;
       }
       const data = (await response.json().catch(() => ({}))) as {
-        fish?: string;
-        size?: number;
-        color?: string;
-        rare?: boolean;
-        coins?: number;
-        fishCaught?: number;
+        catch?: CatchCard["item"] & { size: number; value: number; xp: number; multiplier: number };
+        player?: Player;
+        awards?: { name: string; pearls: number; emoji: string }[];
         error?: string;
       };
-      if (!data.fish || typeof data.size !== "number") {
+      if (!data.catch) {
         showHint(data.error ?? "A linha voltou vazia.");
         return;
       }
 
-      const message = `Peguei um ${data.fish} de ${data.size} cm!`;
+      const caught = data.catch;
+      const card: CatchCard = {
+        id: Date.now(),
+        item: {
+          key: caught.key,
+          name: caught.name,
+          shape: caught.shape,
+          palette: caught.palette,
+          rarity: caught.rarity,
+          kind: caught.kind,
+          description: caught.description,
+        },
+        size: caught.size,
+        value: caught.value,
+        xp: caught.xp,
+        multiplier: caught.multiplier,
+      };
+
+      setCatchCard(card);
+      if (catchCardTimerRef.current) clearTimeout(catchCardTimerRef.current);
+      catchCardTimerRef.current = setTimeout(() => setCatchCard(null), 4500);
+
+      const message =
+        caught.size > 0
+          ? `Peguei um ${caught.name} de ${caught.size} cm!`
+          : `Achei: ${caught.name}!`;
       pushBubble(myId, message);
       appendChat(me.username, message);
-      showToast(`${data.fish} · ${data.size} cm · +${data.coins ?? 0} moedas`);
 
-      if (typeof data.coins === "number") setCoins(data.coins);
-      if (typeof data.fishCaught === "number") setFishCount(data.fishCaught);
+      if (data.player) applyPlayer(data.player);
+      for (const award of data.awards ?? []) {
+        showToast(`${award.emoji} ${award.name} · +${award.pearls} pérolas`, "pearl");
+      }
+
       setBackpack((list) =>
         [
           {
             id: `local-${Date.now()}`,
-            fishName: data.fish as string,
-            size: data.size as number,
-            color: data.color ?? "#8f9aa5",
+            itemKey: caught.key,
+            fishName: caught.name,
+            size: caught.size,
+            color: caught.palette[0],
+            rarity: caught.rarity,
+            value: caught.value,
             caughtAt: new Date().toISOString(),
+            source: "manual",
           },
           ...list,
-        ].slice(0, 40),
+        ].slice(0, 80),
       );
 
-      if (data.rare) {
-        const announcement = `🎣 Fisguei um ${data.fish} RARO de ${data.size} cm!`;
+      if (caught.rarity === "legendary" || caught.rarity === "treasure") {
+        const announcement =
+          caught.rarity === "legendary"
+            ? `🐙 ${me.username} fisgou um LENDÁRIO: ${caught.name}!`
+            : `🗝️ ${me.username} encontrou ${caught.name} no fundo do lago!`;
         room.sendMessage(announcement);
-        appendChat("", `${me.username} fisgou um ${data.fish} raro de ${data.size} cm!`, true);
+        appendChat("", announcement, true);
+        showHint("Isso vai virar história no píer.", 6000);
+      } else if (caught.rarity === "rare") {
         showHint("Peixe raro! Todo o lago viu.", 6000);
       } else {
         showHint("Boa! Jogue a linha de novo quando quiser.");
@@ -302,7 +395,7 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     } catch {
       showHint("Sem conexão para fisgar o peixe.");
     }
-  }, [appendChat, clearFishTimers, goPhase, me.username, myId, pushBubble, room, router, showHint, showToast]);
+  }, [appendChat, applyPlayer, clearFishTimers, goPhase, me.username, myId, pushBubble, room, router, showHint, showToast]);
 
   const startFishing = useCallback(
     (water: Tile) => {
@@ -334,7 +427,6 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
       const face = directionBetween(seat, { x: seat.x - 1, y: seat.y - 1 });
       dirRef.current = face;
       actionRef.current = "sit";
-      afkRef.current = false;
       room.setAction("sit", { dir: face, x: seat.x, y: seat.y });
       showHint("Sentado no banco. Clique no chão para levantar.");
     },
@@ -382,24 +474,36 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     startFishing(water);
   }, [catchFish, showHint, startFishing, stopFishing]);
 
-  const sendChat = useCallback(
-    (event: React.FormEvent) => {
-      event.preventDefault();
-      const text = chatText.trim();
-      if (!text) return;
-      if (room.sendMessage(text)) {
-        pushBubble(myId, text);
-        appendChat(me.username, text);
-      } else {
-        showHint("Chat indisponível: configure o Firebase.");
+  const fetchStatus = useCallback(async () => {
+    try {
+      const response = await fetch("/api/afk/status");
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        player?: Player;
+        ghosts?: Ghost[];
+        event?: CollectiveEvent;
+        awards?: { key: string; name: string; pearls: number; emoji: string }[];
+      };
+      if (data.player) applyPlayer(data.player);
+      if (data.ghosts) setGhosts(data.ghosts);
+      if (data.event) setEvent(data.event);
+      if (data.awards?.length) {
+        setBoard((list) =>
+          list.map((entry) =>
+            data.awards?.some((award) => award.key === entry.key) ? { ...entry, unlocked: true } : entry,
+          ),
+        );
+        for (const award of data.awards) {
+          showToast(`${award.emoji} ${award.name} · +${award.pearls} pérolas`, "pearl");
+        }
       }
-      setChatText("");
-    },
-    [appendChat, chatText, me.username, myId, pushBubble, room, showHint],
-  );
+    } catch {
+      /* silencioso: o modo solo continua funcionando */
+    }
+  }, [applyPlayer, showToast]);
 
   const toggleAfk = useCallback(async () => {
-    const next = !afk;
+    const next = !afkRef.current;
     try {
       const response = await fetch("/api/afk/toggle", {
         method: "POST",
@@ -410,14 +514,35 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
         showHint("Não foi possível mudar a pesca AFK.");
         return;
       }
+      const data = (await response.json()) as {
+        afk: boolean;
+        player: Player;
+        ghosts: Ghost[];
+        event: CollectiveEvent;
+      };
       clearFishTimers();
       goPhase("idle");
-      setAfk(next);
-      afkRef.current = next;
-      if (next) {
+      applyPlayer(data.player);
+      setGhosts(data.ghosts ?? []);
+      setEvent(data.event ?? event);
+      afkRef.current = data.afk;
+
+      const water = waterNear(tileRef.current, 4);
+      if (data.afk) {
         actionRef.current = "crr";
-        room.setAction("afk", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
-        showHint("Pesca AFK ligada: você continua pescando mesmo fora da sala.", 0);
+        if (water) {
+          const shore = nearestShore(tileRef.current, water) ?? tileRef.current;
+          const face = directionBetween(shore, water);
+          dirRef.current = face;
+          room.setAction("afk", { dir: face, x: shore.x, y: shore.y });
+        } else {
+          room.setAction("afk", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
+        }
+        showHint(
+          `Pesca AFK ligada: ${intervalSeconds}s por fisgada, mesmo com o jogo fechado.`,
+          7000,
+        );
+        showToast("Linha na água. Pode ir viver sua vida.", "afk");
       } else {
         actionRef.current = "std";
         room.setAction("idle", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
@@ -426,11 +551,28 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     } catch {
       showHint("Não foi possível mudar a pesca AFK.");
     }
-  }, [afk, clearFishTimers, goPhase, room, showHint]);
+  }, [applyPlayer, clearFishTimers, event, goPhase, intervalSeconds, room, showHint, showToast]);
+
+  const collectAfk = useCallback(async () => {
+    try {
+      const response = await fetch("/api/afk/collect", { method: "POST" });
+      const data = (await response.json()) as { digest?: AfkDigest | null; player?: Player };
+      if (data.player) applyPlayer(data.player);
+      const collected = data.digest;
+      if (collected && collected.catches > 0) {
+        showToast(`+${collected.catches} peixes · +${collected.coins} conchas coletados`, "afk");
+        appendChat("", `Você coletou ${collected.catches} peixes do período AFK.`, true);
+      }
+      setDigest(null);
+      setModal("none");
+    } catch {
+      showHint("Não consegui coletar agora.");
+    }
+  }, [appendChat, applyPlayer, showHint, showToast]);
 
   const saveFigure = useCallback(
     async (next: string) => {
-      setFigure(next);
+      setPlayer((current) => ({ ...current, figure: next }));
       room.setFigure(next);
       setModal("none");
       showToast("Visual atualizado!");
@@ -447,6 +589,22 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
       router.refresh();
     }
   }, [router]);
+
+  const sendChat = useCallback(
+    (event: React.FormEvent) => {
+      event.preventDefault();
+      const text = chatText.trim();
+      if (!text) return;
+      if (room.sendMessage(text)) {
+        pushBubble(myId, text);
+        appendChat(me.username, text);
+      } else {
+        showHint("Chat offline: configure o Firebase para falar com o lago.");
+      }
+      setChatText("");
+    },
+    [appendChat, chatText, me.username, myId, pushBubble, room, showHint],
+  );
 
   // loop de animação (posições + frames dos avatares)
   useEffect(() => {
@@ -495,29 +653,29 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     const now = performance.now();
     const seen = new Set<string>();
 
-    for (const player of Object.values(room.players)) {
-      if (player.id === myId) continue;
-      if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) continue;
-      seen.add(player.id);
-      const target = { x: Math.trunc(player.x), y: Math.trunc(player.y) };
-      const existing = peersRef.current.get(player.id);
+    for (const peer of Object.values(room.players)) {
+      if (peer.id === myId) continue;
+      if (!Number.isFinite(peer.x) || !Number.isFinite(peer.y)) continue;
+      seen.add(peer.id);
+      const target = { x: Math.trunc(peer.x), y: Math.trunc(peer.y) };
+      const existing = peersRef.current.get(peer.id);
 
       if (!existing) {
-        peersRef.current.set(player.id, {
+        peersRef.current.set(peer.id, {
           tile: target,
           path: [],
           startedAt: now,
-          dir: player.dir,
-          action: player.action,
-          name: player.name,
-          figure: player.figure,
+          dir: peer.dir,
+          action: peer.action,
+          name: peer.name,
+          figure: peer.figure,
         });
         continue;
       }
 
-      existing.name = player.name;
-      existing.figure = player.figure;
-      existing.action = player.action;
+      existing.name = peer.name;
+      existing.figure = peer.figure;
+      existing.action = peer.action;
 
       if (existing.tile.x !== target.x || existing.tile.y !== target.y) {
         if (!existing.path.length) {
@@ -530,7 +688,7 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
           }
         }
       }
-      if (!existing.path.length) existing.dir = player.dir;
+      if (!existing.path.length) existing.dir = peer.dir;
     }
 
     for (const id of [...peersRef.current.keys()]) {
@@ -571,6 +729,23 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     return () => clearInterval(interval);
   }, []);
 
+  // AFK vivo: enquanto a aba está aberta, acumula e atualiza o lago
+  useEffect(() => {
+    if (!afk) return;
+    const interval = setInterval(() => void fetchStatus(), AFK_POLL_MS);
+    const timeout = setTimeout(() => void fetchStatus(), 3000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [afk, fetchStatus]);
+
+  // fantasmas (AFK de outros jogadores) também atualizam sozinhos
+  useEffect(() => {
+    const interval = setInterval(() => void fetchStatus(), 60_000);
+    return () => clearInterval(interval);
+  }, [fetchStatus]);
+
   // atalhos
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -593,7 +768,7 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     return () => {
       clearFishTimers();
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (catchCardTimerRef.current) clearTimeout(catchCardTimerRef.current);
     };
   }, [clearFishTimers]);
 
@@ -602,9 +777,9 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatLog]);
 
-  // começa em 0 dos dois lados (SSR e cliente) para não divergir na hidratação
   const now = timeRef.current;
   const online = Math.max(1, Object.keys(room.players).length);
+  const afkGhosts = ghosts;
 
   const activeBubbles = useCallback(
     (playerId: string) =>
@@ -617,7 +792,7 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
 
   const localRoute = routeRef.current;
   const localPos = localRoute
-    ? walkPosition(localRoute.path, now - localRoute.startedAt)
+    ? walkingPosition(localRoute.path, now - localRoute.startedAt)
     : { x: tileRef.current.x, y: tileRef.current.y, walking: false };
   const localPoint = project(localPos.x, localPos.y);
 
@@ -638,9 +813,32 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     },
   ];
 
+  // fantasmas: AFK de outros jogadores, mesmo offline
+  for (const ghost of afkGhosts) {
+    if (ghost.id === me.id) continue;
+    if (room.players[String(ghost.id)]) continue;
+    const tile = ghostTile(ghost.id);
+    const point = project(tile.x, tile.y);
+    actors.push({
+      id: `ghost-${ghost.id}`,
+      name: ghost.name,
+      figure: ghost.figure,
+      tile,
+      sx: point.sx,
+      sy: point.sy,
+      depth: tile.x + tile.y + 0.04,
+      dir: 4,
+      action: "crr",
+      afk: true,
+      isMe: false,
+      ghost: true,
+      bubbles: activeBubbles(`ghost-${ghost.id}`),
+    });
+  }
+
   for (const [id, motion] of peersRef.current) {
     const position = motion.path.length
-      ? walkPosition(motion.path, now - motion.startedAt)
+      ? walkingPosition(motion.path, now - motion.startedAt)
       : { x: motion.tile.x, y: motion.tile.y, walking: false };
     const point = project(position.x, position.y);
     actors.push({
@@ -659,27 +857,55 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
     });
   }
 
+  const npcPoint = project(10, 6);
+  const npcLeft = ((npcPoint.sx - -80) / 1120) * 100;
+  const npcTop = ((npcPoint.sy - 96) / 690) * 100;
+
+  const pendingDigest = digest && !digest.collected ? digest : null;
+
   return (
     <div className="hb-game">
       <header className="hb-topbar">
-        <div className="hb-brand">
+        <Link href="/lake" className="hb-brand">
           <span aria-hidden>🐟</span> FISHY
-        </div>
+        </Link>
         <div className="hb-room-title">
           <strong>Lago dos Pinheiros</strong>
-          <em>pescaria · {online} no lago</em>
+          <em>
+            {biome.name} · nível {player.lakeLevel} · {online + afkGhosts.length} pescando
+          </em>
         </div>
+
+        <div className="hb-level" title={`${level.into} / ${level.need} XP`}>
+          <span className="hb-level-num">Lv {level.level}</span>
+          <span className="hb-level-bar">
+            <i style={{ width: `${level.pct}%` }} />
+          </span>
+          <em>{level.title}</em>
+        </div>
+
         <div className="hb-topbar-spacer" />
-        <div className="hb-coins" title="Moedas">
-          🪙 {coins}
+
+        <div className="hb-wallet">
+          <span className="hb-coin" title="Conchas">
+            <i aria-hidden>🐚</i> {player.coins}
+          </span>
+          <span className="hb-coin is-pearl" title="Pérolas">
+            <i aria-hidden>◍</i> {player.pearls}
+          </span>
         </div>
+
+        <Link href="/rankings" className="hb-btn hb-btn-ghost hb-hide-sm">
+          Rankings
+        </Link>
+
         <div className="hb-user">
           <span className="hb-user-head">
             <HabboAvatar figure={figure} headOnly />
           </span>
           <span className="hb-user-text">
             <strong>{me.username}</strong>
-            <em>🐟 {fishCount}</em>
+            <em>🐟 {player.fishCaught}</em>
           </span>
         </div>
         <button type="button" className="hb-btn hb-btn-ghost" onClick={logout}>
@@ -687,16 +913,62 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
         </button>
       </header>
 
+      <div className="hb-eventbar">
+        <span className="hb-event-dot" aria-hidden />
+        <strong>Lago Coletivo</strong>
+        <span>{event.players} pescadores</span>
+        <span className="hb-event-sep" aria-hidden />
+        <span>fecha em {countdown(event.endsAt)}</span>
+        {event.golden ? <b className="hb-event-golden">✨ Cardume Dourado · recompensas x2</b> : null}
+        {event.boss ? <b className="hb-event-boss">🐙 Boss do Lago à vista</b> : null}
+        <span className="hb-event-spacer" />
+        {event.contributors.length ? (
+          <span className="hb-event-top">
+            top: {event.contributors.slice(0, 2).map((entry) => entry.name).join(" · ")}
+          </span>
+        ) : (
+          <span className="hb-event-top">seja o primeiro a doar peixes ao caldeirão</span>
+        )}
+      </div>
+
       {room.status === "offline" ? (
         <div className="hb-offline">
-          Multiplayer offline: configure as 7 variáveis <code>FIREBASE_*</code> na Vercel para ver outros jogadores.
-          A pesca e o progresso continuam salvos no Neon.
+          Multiplayer offline: as chaves <code>FIREBASE_*</code> não chegaram ao cliente. Sua pesca, AFK e
+          progresso continuam salvos no banco.
         </div>
       ) : null}
 
       <main className="hb-main">
         <section className="hb-room-wrap">
-          <IsoRoom actors={actors} onTileClick={handleTileClick} time={now} />
+          <IsoRoom
+            actors={actors}
+            onTileClick={handleTileClick}
+            time={now}
+            biome={player.biome}
+            lakeLevel={player.lakeLevel}
+            houseLevel={player.houseLevel}
+          />
+
+          <button
+            type="button"
+            className="hb-npc"
+            style={{ left: `${npcLeft}%`, top: `${npcTop}%` }}
+            onClick={() => setModal("fisherman")}
+            title="Falar com o Velho Pescador"
+          >
+            <span className="hb-npc-body" aria-hidden>
+              <svg viewBox="0 0 16 20" width="34" height="42" shapeRendering="crispEdges">
+                <rect x="5" y="1" width="7" height="3" fill="#d8d2c4" />
+                <rect x="4" y="4" width="9" height="6" fill="#e0b48a" />
+                <rect x="4" y="6" width="9" height="2" fill="#f2f0e6" />
+                <rect x="4" y="10" width="9" height="6" fill="#3f5d6b" />
+                <rect x="3" y="16" width="4" height="3" fill="#2c3d47" />
+                <rect x="10" y="16" width="4" height="3" fill="#2c3d47" />
+                <rect x="12" y="3" width="3" height="2" fill="#f2c14e" />
+              </svg>
+            </span>
+            <span className="hb-npc-tag">Velho Pescador</span>
+          </button>
 
           <div className={phase === "bite" ? "hb-hint is-bite" : "hb-hint"}>{hint}</div>
 
@@ -706,18 +978,102 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
             </button>
           ) : null}
 
-          {toast ? (
-            <div className="hb-toast" key={toast.id}>
-              {toast.text}
+          {catchCard ? (
+            <div className={`hb-catch rarity-${catchCard.item.rarity}`} key={catchCard.id}>
+              <span className="hb-catch-art">
+                <ItemIcon shape={catchCard.item.shape} palette={catchCard.item.palette} size={54} />
+              </span>
+              <span className="hb-catch-text">
+                <b>{catchCard.item.name}</b>
+                <em>{RARITY_LABEL[catchCard.item.rarity]}</em>
+                <small>
+                  {catchCard.size > 0 ? `${catchCard.size} cm · ` : ""}
+                  +🐚 {catchCard.value} · +{catchCard.xp} XP
+                  {catchCard.multiplier > 1.05 ? ` · mercado x${catchCard.multiplier.toFixed(1)}` : ""}
+                </small>
+              </span>
+            </div>
+          ) : null}
+
+          <div className="hb-toasts">
+            {toasts.map((toast) => (
+              <div key={toast.id} className={`hb-toast ${toast.tone ? `is-${toast.tone}` : ""}`}>
+                {toast.text}
+              </div>
+            ))}
+          </div>
+
+          {afk ? (
+            <div className="hb-afk-badge">
+              <span className="hb-afk-dot" aria-hidden />
+              AFK · {intervalSeconds}s por peixe
             </div>
           ) : null}
         </section>
 
         <aside className="hb-side">
+          <div className="hb-panel hb-panel-afk">
+            <header className="hb-panel-head">
+              <span>Sua linha</span>
+              <b>{afk ? "na água" : "recolhida"}</b>
+            </header>
+            <div className="hb-afk-body">
+              <div className="hb-afk-status">
+                <span className={afk ? "hb-afk-orb is-on" : "hb-afk-orb"} aria-hidden />
+                <div>
+                  <strong>{afk ? "Pescando sozinho" : "Você está aqui"}</strong>
+                  <em>
+                    {afk
+                      ? pendingDigest
+                        ? `${pendingDigest.catches} peixes esperando coleta`
+                        : "acumulando desde a última coleta"
+                      : `equipe a linha e saia: ${intervalSeconds}s por fisgada`}
+                  </em>
+                </div>
+              </div>
+
+              <div className="hb-kit">
+                <span title={rod.name}>
+                  <i aria-hidden>🎣</i> {rod.name.replace("Vara de ", "")}
+                </span>
+                <span title={bait.name}>
+                  <i aria-hidden>🪱</i> {bait.name}
+                </span>
+              </div>
+
+              <div className="hb-lake-progress">
+                <div className="hb-lake-progress-head">
+                  <span>{lake.name}</span>
+                  <em>
+                    {player.lakeLevel >= 7 ? "máximo" : `→ ${nextLake.name}`}
+                  </em>
+                </div>
+                <div className="hb-progress">
+                  <i style={{ width: `${Math.min(100, (player.lakeLevel / 7) * 100)}%` }} />
+                </div>
+                <small>{lake.bonus} · {lake.lines} linha(s)</small>
+              </div>
+
+              <div className="hb-afk-actions">
+                <button type="button" className={afk ? "hb-btn hb-btn-danger" : "hb-btn hb-btn-primary"} onClick={toggleAfk}>
+                  {afk ? "Recolher linha" : "Pescar AFK"}
+                </button>
+                <button
+                  type="button"
+                  className="hb-btn"
+                  onClick={collectAfk}
+                  disabled={!pendingDigest || pendingDigest.catches === 0}
+                >
+                  Coletar{pendingDigest ? ` (${pendingDigest.catches})` : ""}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="hb-panel">
             <header className="hb-panel-head">
               <span>No lago</span>
-              <b>{online}</b>
+              <b>{online + afkGhosts.length}</b>
             </header>
             <ul className="hb-player-list">
               <li>
@@ -727,17 +1083,33 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
                 <span className="hb-player-name">
                   {me.username} <i>você</i>
                 </span>
-                <span className="hb-player-fish">🐟 {fishCount}</span>
+                <span className="hb-player-fish">🐟 {player.fishCaught}</span>
               </li>
-              {Array.from(peersRef.current.entries()).map(([id, motion]) => (
-                <li key={id}>
-                  <span className="hb-player-head">
-                    <HabboAvatar figure={motion.figure} headOnly />
-                  </span>
-                  <span className="hb-player-name">{motion.name || "anônimo"}</span>
-                  {motion.action === "afk" ? <span className="hb-badge">AFK</span> : null}
-                </li>
-              ))}
+              {afkGhosts
+                .filter((ghost) => ghost.id !== me.id)
+                .slice(0, 6)
+                .map((ghost) => (
+                  <li key={`g-${ghost.id}`}>
+                    <span className="hb-player-head is-ghost">
+                      <HabboAvatar figure={ghost.figure} headOnly />
+                    </span>
+                    <Link href={`/u/${ghost.name}`} className="hb-player-name">
+                      {ghost.name}
+                    </Link>
+                    <span className="hb-badge">AFK {formatSince(ghost.since)}</span>
+                  </li>
+                ))}
+              {Array.from(peersRef.current.entries())
+                .slice(0, 6)
+                .map(([id, motion]) => (
+                  <li key={id}>
+                    <span className="hb-player-head">
+                      <HabboAvatar figure={motion.figure} headOnly />
+                    </span>
+                    <span className="hb-player-name">{motion.name || "anônimo"}</span>
+                    {motion.action === "afk" ? <span className="hb-badge">AFK</span> : null}
+                  </li>
+                ))}
             </ul>
           </div>
 
@@ -752,7 +1124,13 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
               ) : (
                 chatLog.map((entry) => (
                   <p key={entry.key} className={entry.system ? "hb-chat-line is-system" : "hb-chat-line"}>
-                    {entry.system ? entry.text : <><b>{entry.who}</b> {entry.text}</>}
+                    {entry.system ? (
+                      entry.text
+                    ) : (
+                      <>
+                        <b>{entry.who}</b> {entry.text}
+                      </>
+                    )}
                   </p>
                 ))
               )}
@@ -778,32 +1156,44 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
         </form>
 
         <div className="hb-tools">
-          <button type="button" className="hb-tool" onClick={() => setModal("wardrobe")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/bobba/ui/avatar_editor/ae_tabs_head.png" alt="" />
-            <span>Visual</span>
-          </button>
-          <button type="button" className="hb-tool" onClick={() => setModal("backpack")}>
-            <span className="hb-tool-emoji" aria-hidden>
-              🎒
-            </span>
-            <span>Mochila</span>
-          </button>
-          <button type="button" className={afk ? "hb-tool is-on" : "hb-tool"} onClick={toggleAfk}>
-            <span className="hb-tool-emoji" aria-hidden>
-              💤
-            </span>
-            <span>AFK</span>
-          </button>
           <button
             type="button"
             className={phase === "bite" ? "hb-tool hb-tool-fish is-bite" : "hb-tool hb-tool-fish"}
             onClick={fishButton}
           >
             <span className="hb-tool-emoji" aria-hidden>
-              🎣
+              {phase === "bite" ? "❗" : "🎣"}
             </span>
             <span>{phase === "bite" ? "Puxar!" : phase === "waiting" ? "Recolher" : "Pescar"}</span>
+          </button>
+          <button type="button" className={afk ? "hb-tool is-on" : "hb-tool"} onClick={toggleAfk}>
+            <span className="hb-tool-emoji" aria-hidden>
+              🌙
+            </span>
+            <span>AFK</span>
+          </button>
+          <button type="button" className="hb-tool" onClick={() => setModal("backpack")}>
+            <span className="hb-tool-emoji" aria-hidden>
+              🎒
+            </span>
+            <span>Coleção</span>
+          </button>
+          <button type="button" className="hb-tool" onClick={() => setModal("shop")}>
+            <span className="hb-tool-emoji" aria-hidden>
+              🐚
+            </span>
+            <span>Mercado</span>
+          </button>
+          <button type="button" className="hb-tool" onClick={() => setModal("wardrobe")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bobba/ui/avatar_editor/ae_tabs_head.png" alt="" />
+            <span>Visual</span>
+          </button>
+          <button type="button" className="hb-tool" onClick={() => setModal("achievements")}>
+            <span className="hb-tool-emoji" aria-hidden>
+              🏅
+            </span>
+            <span>Perfil</span>
           </button>
         </div>
       </footer>
@@ -813,7 +1203,102 @@ export default function Game({ me, backpack: initialBackpack }: { me: Me; backpa
       ) : null}
 
       {modal === "backpack" ? (
-        <Backpack coins={coins} fish={backpack} caught={fishCount} onClose={() => setModal("none")} />
+        <Backpack
+          fish={backpack}
+          caught={player.fishCaught}
+          pearls={player.pearls}
+          onClose={() => setModal("none")}
+          onOpenMarket={() => setModal("shop")}
+        />
+      ) : null}
+
+      {modal === "shop" ? (
+        <Shop
+          player={player}
+          onClose={() => setModal("none")}
+          onPlayer={applyPlayer}
+          onSalvage={(delta) => setBackpack((list) => list.slice(0, Math.max(0, list.length - delta)))}
+          onToast={showToast}
+        />
+      ) : null}
+
+      {modal === "fisherman" ? (
+        <Fisherman
+          onClose={() => setModal("none")}
+          onPlayer={applyPlayer}
+          onToast={showToast}
+          onPearls={(boardNext) => setBoard(boardNext)}
+        />
+      ) : null}
+
+      {modal === "achievements" ? (
+        <div className="hb-backdrop" onClick={() => setModal("none")} role="presentation">
+          <div
+            className="hb-modal hb-profile-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Seu perfil"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="hb-modal-head">
+              <h2>Seu perfil de pescador</h2>
+              <button type="button" className="hb-close" onClick={() => setModal("none")} aria-label="Fechar">
+                ×
+              </button>
+            </header>
+            <div className="hb-profile-body">
+              <div className="hb-profile-card">
+                <div className="hb-profile-avatar">
+                  <HabboAvatar figure={figure} />
+                </div>
+                <div>
+                  <h3>{me.username}</h3>
+                  <p>
+                    Nível {level.level} · {level.title}
+                  </p>
+                  <div className="hb-profile-stats">
+                    <span>🐟 {player.fishCaught} peixes</span>
+                    <span>◍ {player.pearls} pérolas</span>
+                    <span>🫶 {player.likes} likes</span>
+                    <span>👀 {player.visits} visitas</span>
+                  </div>
+                  <Link className="hb-btn hb-btn-primary" href={`/u/${me.username}`} target="_blank">
+                    Ver perfil público
+                  </Link>
+                </div>
+              </div>
+
+              <h4 className="hb-panel-title">Conquistas</h4>
+              <ul className="hb-achievements">
+                {board.map((achievement) => (
+                  <li key={achievement.key} className={achievement.unlocked ? "is-done" : ""}>
+                    <span className="hb-ach-emoji" aria-hidden>
+                      {achievement.emoji}
+                    </span>
+                    <span className="hb-ach-text">
+                      <b>{achievement.name}</b>
+                      <em>{achievement.description}</em>
+                      {!achievement.unlocked ? (
+                        <span className="hb-progress hb-progress-sm">
+                          <i style={{ width: `${Math.min(100, (achievement.progress / achievement.target) * 100)}%` }} />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="hb-ach-pearls">◍ {achievement.pearls}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {modal === "digest" && pendingDigest ? (
+        <AfkDigestModal
+          digest={pendingDigest}
+          onCollect={() => void collectAfk()}
+          onClose={() => setModal("none")}
+        />
       ) : null}
     </div>
   );

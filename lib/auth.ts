@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
-import { DEFAULT_FIGURE, normalizeFigure } from "./habbo/figure";
+import { getPlayerById, type Player } from "./player";
 
 export const SESSION_COOKIE = "fishy_session";
 const SESSION_DAYS = 30;
@@ -53,75 +53,88 @@ export async function destroySession(): Promise<void> {
   jar.delete(SESSION_COOKIE);
 }
 
-export type SessionUser = {
-  id: number;
-  username: string;
-  figure: string;
-  coins: number;
-  fishCaught: number;
-  bestFish: string | null;
-  afkFishing: boolean;
-};
+function currentToken(): Promise<string | null> {
+  return cookies().then((jar) => jar.get(SESSION_COOKIE)?.value ?? null);
+}
+
+export async function getCurrentUserId(): Promise<number | null> {
+  const token = await currentToken();
+  if (!token) return null;
+  const rows = (await db()`
+    select user_id from sessions
+    where token_hash = ${tokenHash(token)} and expires_at > now()
+    limit 1
+  `) as Array<{ user_id: number }>;
+  return rows[0]?.user_id ?? null;
+}
+
+export type SessionUser = Player;
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+  const userId = await getCurrentUserId();
+  if (!userId) return null;
 
-  const rows = await db()`
-    select u.id, u.username, u.figure, u.coins, u.fish_caught, u.best_fish, u.afk_fishing
-    from sessions s
-    join users u on u.id = s.user_id
-    where s.token_hash = ${tokenHash(token)} and s.expires_at > now()
-    limit 1
-  `;
+  try {
+    // marca presença e mantém a sequência de dias jogados
+    await db()`
+      update users
+      set seen_at = now(),
+          streak = case
+            when last_played = current_date then streak
+            when last_played = current_date - 1 then streak + 1
+            else 1
+          end,
+          last_played = current_date,
+          afk_since = case when afk_fishing and afk_since is null then now() else afk_since end
+      where id = ${userId}
+    `;
+  } catch (error) {
+    console.error("presence update failed", error instanceof Error ? error.message : error);
+  }
 
-  const row = rows[0] as
-    | {
-        id: number;
-        username: string;
-        figure: string | null;
-        coins: number | null;
-        fish_caught: number;
-        best_fish: string | null;
-        afk_fishing: boolean;
-      }
-    | undefined;
-  if (!row) return null;
-
-  return {
-    id: row.id,
-    username: row.username,
-    figure: normalizeFigure(row.figure ?? DEFAULT_FIGURE),
-    coins: Number(row.coins) || 0,
-    fishCaught: row.fish_caught,
-    bestFish: row.best_fish,
-    afkFishing: row.afk_fishing,
-  };
+  return getPlayerById(userId);
 }
 
 export type CatchRow = {
   id: number;
+  itemKey: string;
   fishName: string;
   size: number;
   color: string;
+  rarity: string;
+  value: number;
+  source: string;
   caughtAt: string;
 };
 
-export async function getInventory(userId: number, limit = 40): Promise<CatchRow[]> {
+export async function getInventory(userId: number, limit = 60): Promise<CatchRow[]> {
   const rows = (await db()`
-    select id, fish_name, size, color, caught_at
+    select id, item_key, fish_name, size, color, rarity, coins, source, caught_at
     from fish_inventory
-    where user_id = ${userId}
+    where user_id = ${userId} and sold = false
     order by caught_at desc, id desc
     limit ${limit}
-  `) as Array<{ id: number; fish_name: string; size: number; color: string; caught_at: string }>;
+  `) as Array<{
+    id: number;
+    item_key: string | null;
+    fish_name: string;
+    size: number;
+    color: string;
+    rarity: string;
+    coins: number;
+    source: string;
+    caught_at: string;
+  }>;
 
   return rows.map((row) => ({
     id: row.id,
+    itemKey: row.item_key ?? row.fish_name.toLowerCase().replace(/\s+/g, "-"),
     fishName: row.fish_name,
     size: Number(row.size) || 0,
     color: row.color,
+    rarity: row.rarity ?? "common",
+    value: Number(row.coins) || 0,
+    source: row.source ?? "manual",
     caughtAt: typeof row.caught_at === "string" ? row.caught_at : new Date(row.caught_at).toISOString(),
   }));
 }

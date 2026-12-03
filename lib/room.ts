@@ -189,6 +189,26 @@ export function nearestShore(from: Tile, water: Tile, maxDistance = 6): Tile | n
   return best;
 }
 
+/** Todos os tiles de margem onde dá para pescar (usado pelos fantasmas AFK). */
+export const SHORE_SPOTS: Tile[] = (() => {
+  const spots: Tile[] = [];
+  for (let y = 0; y < ROOM_H; y++) {
+    for (let x = 0; x < ROOM_W; x++) {
+      if (isFishingSpot(x, y)) spots.push({ x, y });
+    }
+  }
+  return spots;
+})();
+
+/** Vara de pesca de um fantasma: escolhe a margem mais próxima da cabana. */
+export function ghostTile(index: number): Tile {
+  const preferred = SHORE_SPOTS.filter(
+    (spot) => spot.x >= 9 && spot.y >= 5 && spot.y <= 11 && !isPier(spot.x, spot.y),
+  );
+  const pool = preferred.length ? preferred : SHORE_SPOTS;
+  return pool[Math.abs(index) % pool.length] ?? { x: 14, y: 6 };
+}
+
 export function spawnTile(userId: number): Tile {
   const spots: Tile[] = [
     { x: 14, y: 6 },

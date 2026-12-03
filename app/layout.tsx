@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import ZoomGuard from "@/components/ZoomGuard";
 import "./globals.css";
+import "./game.css";
 
 export const metadata: Metadata = {
   title: "Fishy — pescaria no lago",
