@@ -4,6 +4,7 @@ import {
   ACHIEVEMENTS,
   achievementByKey,
   earnedAchievements,
+  EVENT_GOLDEN_FISH,
   levelFromXp,
   levelProgress,
   missionForDay,
@@ -451,22 +452,77 @@ export async function collectiveEvent(): Promise<CollectiveEvent> {
   const players = Number(participants[0]?.total) || 0;
 
   const contributions = event.contributions ?? {};
-  const contributors = Object.entries(contributions)
+  const entries = Object.entries(contributions)
     .map(([name, fish]) => ({ name, fish: Number(fish) || 0 }))
-    .sort((a, b) => b.fish - a.fish)
-    .slice(0, 8);
+    .sort((a, b) => b.fish - a.fish);
+  const contributors = entries.slice(0, 8);
 
   const golden = Boolean(event.golden_until && new Date(event.golden_until).getTime() > Date.now());
   return {
     active: true,
-    players,
+    // quem contribuiu é quem está de fato participando do evento
+    players: entries.length > 0 ? entries.length : players,
     golden,
-    boss: players >= 8,
+    boss: entries.length >= 8,
     startsAt: event.starts_at,
     endsAt: event.ends_at,
     capacity: 50,
     contributors,
-    totalFish: contributors.reduce((sum, entry) => sum + entry.fish, 0),
+    totalFish: entries.reduce((sum, entry) => sum + entry.fish, 0),
   };
+}
+
+/** Cardume Dourado ativo? (recompensas x2 no sorteio) */
+export async function goldenActive(): Promise<boolean> {
+  const rows = (await db()`
+    select golden_until from lake_events order by ends_at desc limit 1
+  `) as Array<{ golden_until: string | null }>;
+  const until = rows[0]?.golden_until;
+  return Boolean(until && new Date(until).getTime() > Date.now());
+}
+
+/**
+ * Soma as capturas do jogador no caldeirão do Lago Coletivo.
+ * Ao passar de EVENT_GOLDEN_FISH o lago inteiro ganha o Cardume Dourado
+ * (recompensas x2 por 2 horas), uma vez por evento.
+ */
+export async function contributeToEvent(username: string, amount = 1): Promise<void> {
+  const name = username.trim().slice(0, 24);
+  if (!name || amount <= 0) return;
+
+  // Só o evento em andamento recebe peixes; se todos expiraram, collectiveEvent
+  // cria o próximo e a contribuição é reaplicada para não se perder.
+  const add = () =>
+    db()`
+      update lake_events as e
+      set
+        contributions = jsonb_set(
+          e.contributions,
+          array[${name}]::text[],
+          to_jsonb(coalesce((e.contributions ->> ${name})::int, 0) + ${amount}),
+          true
+        ),
+        golden_until = case
+          when e.golden_until is not null and e.golden_until > now() then e.golden_until
+          when coalesce((select sum(g.v::int) from jsonb_each_text(e.contributions) as g(k, v)), 0) + ${amount}
+               >= ${EVENT_GOLDEN_FISH}
+            then now() + interval '2 hours'
+          else e.golden_until
+        end
+      where e.id = (
+        select id from lake_events where ends_at > now() order by ends_at desc limit 1
+      )
+      returning e.id
+    `;
+
+  try {
+    const rows = (await add()) as Array<{ id: number }>;
+    if (rows.length === 0) {
+      await collectiveEvent();
+      await add();
+    }
+  } catch (error) {
+    console.error("contributeToEvent failed", error instanceof Error ? error.message : error);
+  }
 }
 

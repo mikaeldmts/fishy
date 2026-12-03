@@ -258,6 +258,9 @@ export function lakeUpgrade(level: number): LakeUpgrade {
 
 export const SPECIES_COUNT = 27;
 
+/** Peixes que o lago inteiro precisa juntar para o Cardume Dourado aparecer. */
+export const EVENT_GOLDEN_FISH = 40;
+
 export type ProfileStat = { label: string; value: string };
 
 export function formatDuration(minutes: number): string {

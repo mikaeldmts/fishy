@@ -3,12 +3,25 @@ import { db } from "@/lib/db";
 import { processAfkSafe } from "@/lib/afk";
 import { inRoom, isFishingSpot } from "@/lib/room";
 import { catchIntervalMs, rollCatch } from "@/lib/items";
-import { getPlayerById, grantAchievements, marketPrices, multiplierFor, touchMission } from "@/lib/player";
+import {
+  collectiveEvent,
+  contributeToEvent,
+  getPlayerById,
+  goldenActive,
+  grantAchievements,
+  marketPrices,
+  multiplierFor,
+  touchMission,
+} from "@/lib/player";
 
 export const dynamic = "force-dynamic";
 
-/** Intervalo mínimo entre fisgadas manuais (protege contra spam de requisições). */
-const MANUAL_COOLDOWN_MS = 2000;
+/**
+ * Intervalo mínimo entre fisgadas manuais: só barra requisições em rajada.
+ * Uma vara de bambu legítima pesca a cada ~1,2 s (bote rápido + clique), então
+ * 600 ms nunca atrapalha o jogo e ainda impede encher o balde por script.
+ */
+const MANUAL_COOLDOWN_MS = 600;
 
 type Body = { x?: unknown; y?: unknown };
 
@@ -44,11 +57,13 @@ export async function POST(request: Request) {
   }
 
   const market = await marketPrices();
+  const golden = await goldenActive().catch(() => false);
   const catchResult = rollCatch({
     rod: user.rod,
     bait: user.bait,
     biome: user.biome,
     lakeLevel: user.lakeLevel,
+    golden,
   });
   const { item } = catchResult;
   const multiplier = multiplierFor(market, item.key);
@@ -78,6 +93,7 @@ export async function POST(request: Request) {
 
   await touchMission(user.id, "catches", 1);
   if (item.rarity !== "common") await touchMission(user.id, "rare", 1);
+  await contributeToEvent(user.username, 1);
 
   void processAfkSafe(user.id);
 
@@ -101,5 +117,7 @@ export async function POST(request: Request) {
     },
     player: finalPlayer,
     awards,
+    // o caldeirão do Lago Coletivo já reflete esta fisgada na barra do evento
+    event: await collectiveEvent().catch(() => null),
   });
 }

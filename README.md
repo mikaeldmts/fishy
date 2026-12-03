@@ -39,12 +39,17 @@ XP e níveis, conquistas com pérolas, missão diária do Velho Pescador, mercad
 oferta/escassez, varas e iscas, biomas (floresta, gelo, vulcânico) e pesca AFK que continua
 creditando com a aba fechada.
 
+**Lago Coletivo:** cada captura (manual ou AFK) entra no caldeirão do evento e aparece no
+ranking de contribuidores da barra do lago. Ao somar 40 peixes o Cardume Dourado aparece e
+todo mundo passa a ganhar recompensa x2 por 2 horas.
+
 ## Rodando local
 
 ```bash
 npm install
 cp .env.example .env.local   # preencha DATABASE_URL
-npm run db:setup             # recria as tabelas (apaga as antigas)
+node --env-file=.env.local scripts/db-setup.mjs   # recria as tabelas (apaga as antigas)
+node --env-file=.env.local scripts/db-migrate.mjs # ou só aplica as migrações, sem apagar nada
 npm run dev                  # http://localhost:3000
 ```
 

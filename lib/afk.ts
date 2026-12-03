@@ -3,13 +3,14 @@ import { catchIntervalMs, rollCatch } from "./items";
 import type { AfkDigest } from "./player";
 import { spawnTile } from "./room";
 import { MISSIONS } from "./progress";
-import { ensureMission } from "./player";
+import { contributeToEvent, ensureMission, goldenActive } from "./player";
 
 const MAX_CATCHES_PER_RUN = 2000;
 const KEEP_ITEMS = 8;
 
 type AfkUserRow = {
   id: number;
+  username: string;
   rod: string | null;
   bait: string | null;
   biome: string | null;
@@ -19,14 +20,6 @@ type AfkUserRow = {
   afk_digest: AfkDigest | null;
   fish_caught: number;
 };
-
-async function goldenActive(): Promise<boolean> {
-  const rows = (await db()`
-    select golden_until from lake_events order by ends_at desc limit 1
-  `.catch(() => [])) as Array<{ golden_until: string | null }>;
-  const until = rows[0]?.golden_until;
-  return Boolean(until && new Date(until).getTime() > Date.now());
-}
 
 /**
  * Credita a pesca AFK de quem está com a linha na água.
@@ -41,13 +34,13 @@ export async function processAfk(onlyUserId?: number): Promise<void> {
   // Processar só um jogador evita varrer a tabela inteira a cada página/poll.
   const users = (onlyUserId
     ? await db()`
-        select id, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
+        select id, username, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
         from users
         where afk_fishing = true and id = ${onlyUserId}
         limit 1
       `
     : await db()`
-        select id, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
+        select id, username, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
         from users
         where afk_fishing = true
         limit 500
@@ -176,6 +169,9 @@ export async function processAfk(onlyUserId?: number): Promise<void> {
         values (${user.id}, ${item.name}, ${item.itemKey}, ${item.size}, ${item.color}, ${item.value}, ${item.rarity}, 'afk')
       `;
     }
+
+    // o lago coletivo também conta as capturas de quem pesca AFK
+    await contributeToEvent(user.username, catches);
 
     // missão diária: garante a missão do dia e conta peixes e tempo AFK
     const mission = await ensureMission(user.id);

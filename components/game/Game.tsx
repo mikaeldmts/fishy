@@ -24,7 +24,7 @@ import type { AvatarAction } from "@/lib/habbo/avatar";
 import { avatarDataUri } from "@/lib/habbo/avatar";
 import { RARITY_LABEL, biomeOf, baitOf, catchIntervalMs, rodOf, type Item } from "@/lib/items";
 import type { AchievementView, AfkDigest, CollectiveEvent, Ghost, Player } from "@/lib/player";
-import { lakeUpgrade, levelProgress } from "@/lib/progress";
+import { EVENT_GOLDEN_FISH, lakeUpgrade, levelProgress } from "@/lib/progress";
 import { useFishingRoom } from "@/hooks/useFishingRoom";
 import IsoRoom, { type RoomActor } from "./IsoRoom";
 import { HabboAvatar } from "./HabboAvatar";
@@ -326,6 +326,7 @@ export default function Game({
         catch?: CatchCard["item"] & { size: number; value: number; xp: number; multiplier: number };
         player?: Player;
         awards?: { name: string; pearls: number; emoji: string }[];
+        event?: CollectiveEvent | null;
         error?: string;
       };
       if (!data.catch) {
@@ -363,6 +364,7 @@ export default function Game({
       appendChat(me.username, message);
 
       if (data.player) applyPlayer(data.player);
+      if (data.event) setEvent(data.event);
       for (const award of data.awards ?? []) {
         showToast(`${award.emoji} ${award.name} · +${award.pearls} pérolas`, "pearl");
       }
@@ -931,12 +933,21 @@ export default function Game({
         <span>{event.players} pescadores</span>
         <span className="hb-event-sep" aria-hidden />
         <span>fecha em {countdown(event.endsAt)}</span>
+        {!event.golden ? (
+          <span>
+            🐟 {event.totalFish}/{EVENT_GOLDEN_FISH} no caldeirão
+          </span>
+        ) : null}
         {event.golden ? <b className="hb-event-golden">✨ Cardume Dourado · recompensas x2</b> : null}
         {event.boss ? <b className="hb-event-boss">🐙 Boss do Lago à vista</b> : null}
         <span className="hb-event-spacer" />
         {event.contributors.length ? (
           <span className="hb-event-top">
-            top: {event.contributors.slice(0, 2).map((entry) => entry.name).join(" · ")}
+            top:{" "}
+            {event.contributors
+              .slice(0, 2)
+              .map((entry) => `${entry.name} (${entry.fish})`)
+              .join(" · ")}
           </span>
         ) : (
           <span className="hb-event-top">seja o primeiro a doar peixes ao caldeirão</span>
