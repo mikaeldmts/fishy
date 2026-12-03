@@ -10,8 +10,8 @@ export default async function LakePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // credita o tempo offline antes de renderizar
-  await processAfkSafe();
+  // credita o tempo offline do próprio jogador antes de renderizar
+  await processAfkSafe(user.id);
 
   const player = await getPlayerById(user.id);
   if (!player) redirect("/login");

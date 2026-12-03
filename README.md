@@ -24,11 +24,20 @@ todo mundo que estiver online — todo mundo entra na mesma sala automaticamente
 
 ## Como o tempo real funciona
 
-Sem WebSocket: o cliente envia o próprio estado (`POST /api/room/tick`) a cada ~380 ms e recebe
-o estado de todos na mesma resposta. O estado autoritativo das posições, caminhadas, chat e
-pesca fica na tabela `room_players` do Neon. O movimento é enviado como um caminho de tiles
-com o instante de início; os outros clientes reproduzem a mesma caminhada e interpolam entre
-tiles, então o avatar anda suave em vez de "pular". Jogadores sem contato por 20 s saem da sala.
+Presença, posição, ação e chat da sala ficam no Firebase Realtime Database
+(`rooms/lake/players`, `rooms/lake/chat`), com `onDisconnect` limpando quem fecha a aba.
+O cliente grava só o destino do clique e as trocas de ação; cada cliente calcula o caminho A*
+localmente e interpola entre tiles, então o avatar anda suave em vez de "pular".
+O histórico do chat é podado em 80 mensagens para o banco não crescer para sempre.
+
+Sem as chaves `FIREBASE_*` o jogo entra em modo solo: pesca, AFK, loja e progresso continuam
+salvos no Neon, apenas sem os outros jogadores na sala.
+
+## Progressão
+
+XP e níveis, conquistas com pérolas, missão diária do Velho Pescador, mercado com preço por
+oferta/escassez, varas e iscas, biomas (floresta, gelo, vulcânico) e pesca AFK que continua
+creditando com a aba fechada.
 
 ## Rodando local
 
@@ -50,26 +59,37 @@ Variáveis de ambiente (Vercel → Settings → Environment Variables):
 ```
 app/
   page.tsx                  redireciona para /lake ou /login
-  login/page.tsx            tela de entrada (arte do lago em SVG)
+  login/page.tsx            tela de entrada (arte do lago em SVG) + ranking
   lake/page.tsx             sala do jogo
+  rankings/page.tsx         rankings de conchas, coleção e sorte
+  u/[username]/page.tsx     perfil público do pescador
   api/auth/*                cadastro, login, logout
-  api/room/tick             estado da sala (presença, caminhada, chat, pesca)
-  api/fish/catch            sorteia o peixe e soma no placar
+  api/fish/catch            sorteia a captura, credita e valida a margem
+  api/afk/*                 ligar/desligar, status e coleta do resumo AFK
+  api/market, api/shop      venda de peixes e compra de equipamento/lago
+  api/npc, api/social       missão diária, visitas, likes e presentes
 components/
   AuthPanel.tsx             formulário de entrar/criar conta
   LakeHero.tsx              cena pixel art do login
-  game/Game.tsx             loop de rede, animação, pesca e chat
-  game/RoomStatic.tsx       paredes, piso, água e itens de parede
+  game/Game.tsx             loop de animação, pesca, chat e modais
+  game/IsoRoom.tsx          piso, água, móveis e atores da sala
   game/Furniture.tsx        móveis isométricos
-  game/Entities.tsx         avatares, nomes, balões e vara de pesca
-  game/AvatarSprite.tsx     sprite do boneco
+  game/HabboAvatar.tsx      avatar a partir da figure
+  game/Shop.tsx             mercado, equipamento e upgrades do lago
+hooks/useFishingRoom.ts     presença, movimento e chat no Firebase RTDB
 lib/
   room.ts                   mapa, projeção isométrica, caminho e peixes
+  items.ts                  catálogo, sorteio, preços e equipamentos
+  progress.ts               níveis, conquistas e missões
+  afk.ts                    crédito da pesca com a aba fechada
   auth.ts                   sessão e senha
   db.ts                     cliente Neon
-scripts/db-setup.mjs        criação/limpeza do schema
+scripts/
+  schema.mjs                schema compartilhado (base + migrações)
+  db-setup.mjs              recria o banco do zero
+  db-migrate.mjs            aplica só as migrações aditivas
 ```
 
 ## Próximos passos (base pronta para)
 
-Loja de varas e iscas, inventário, ranking por tamanho de peixe, casas, missões e sons.
+Casas próprias, sons do lago, mais eventos coletivos e temporadas de ranking.

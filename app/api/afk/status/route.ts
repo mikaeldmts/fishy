@@ -9,7 +9,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  await processAfkSafe();
+  await processAfkSafe(user.id);
 
   const player = await getPlayerById(user.id);
   const awards = player ? await grantAchievements(user.id, player) : [];

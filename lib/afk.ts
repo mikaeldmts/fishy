@@ -37,13 +37,21 @@ async function goldenActive(): Promise<boolean> {
  *   execução é apenas proteção contra valores absurdos e é reaplicado na próxima);
  * - as melhores capturas do período entram no inventário de verdade.
  */
-export async function processAfk(): Promise<void> {
-  const users = (await db()`
-    select id, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
-    from users
-    where afk_fishing = true
-    limit 500
-  `) as AfkUserRow[];
+export async function processAfk(onlyUserId?: number): Promise<void> {
+  // Processar só um jogador evita varrer a tabela inteira a cada página/poll.
+  const users = (onlyUserId
+    ? await db()`
+        select id, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
+        from users
+        where afk_fishing = true and id = ${onlyUserId}
+        limit 1
+      `
+    : await db()`
+        select id, rod, bait, biome, lake_level, afk_last_catch, afk_since, afk_digest, fish_caught
+        from users
+        where afk_fishing = true
+        limit 500
+      `) as AfkUserRow[];
 
   if (users.length === 0) return;
 
@@ -200,9 +208,9 @@ export async function ensureAfkPresence(): Promise<void> {
 }
 
 /** Roda o acumulado de AFK sem derrubar a rota que chamou. */
-export async function processAfkSafe(): Promise<void> {
+export async function processAfkSafe(onlyUserId?: number): Promise<void> {
   try {
-    await processAfk();
+    await processAfk(onlyUserId);
   } catch (error) {
     console.error("processAfk failed", error instanceof Error ? error.message : error);
   }

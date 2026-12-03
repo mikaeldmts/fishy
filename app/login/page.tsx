@@ -33,9 +33,22 @@ async function fishingRanking(): Promise<RankingRow[]> {
   }
 }
 
-export default async function LoginPage() {
+/** Só aceita caminhos internos, para o `next` não virar redirect aberto. */
+function safeNext(value: string | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/lake";
+  return value;
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  const target = safeNext(next);
+
   const user = await getCurrentUser();
-  if (user) redirect("/lake");
+  if (user) redirect(target);
 
   const online = await onlineCount();
   const ranking = await fishingRanking();
@@ -68,7 +81,7 @@ export default async function LoginPage() {
           </div>
         </div>
 
-        <AuthPanel />
+        <AuthPanel next={target} />
       </section>
 
       <section className="ranking" aria-label="Ranking de pesca">

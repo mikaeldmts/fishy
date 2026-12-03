@@ -5,7 +5,7 @@ import { useState } from "react";
 
 type Mode = "login" | "register";
 
-export default function AuthPanel() {
+export default function AuthPanel({ next }: { next?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
@@ -31,7 +31,7 @@ export default function AuthPanel() {
         setLoading(false);
         return;
       }
-      router.replace("/lake");
+      router.replace(next ?? "/lake");
       router.refresh();
     } catch {
       setError("Sem conexão com o servidor. Tente de novo.");

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  get,
   limitToLast,
   onDisconnect,
   onValue,
@@ -13,9 +14,12 @@ import {
   update,
 } from "firebase/database";
 import { rtdb } from "@/lib/firebase";
-import type { PlayerAction } from "@/lib/room";
+import { directionBetween, type PlayerAction } from "@/lib/room";
 
 export const ROOM_ID = "lake";
+
+/** Quantas mensagens ficam guardadas no banco da sala. */
+const MAX_CHAT_MESSAGES = 80;
 
 export type RoomPlayer = {
   id: string;
@@ -89,6 +93,14 @@ export function useFishingRoom(options: EnterOptions) {
   const seed = useRef(options);
   seed.current = options;
 
+  // Último estado enviado: reconectar não devolve o avatar ao ponto de partida.
+  const live = useRef({
+    x: Math.trunc(options.x),
+    y: Math.trunc(options.y),
+    dir: clamp(Math.trunc(options.dir ?? 4), 0, 7),
+    action: "idle" as PlayerAction,
+  });
+
   useEffect(() => {
     if (!rtdb) {
       setStatus("offline");
@@ -106,12 +118,13 @@ export function useFishingRoom(options: EnterOptions) {
 
     const enter = () => {
       const current = seed.current;
+      const state = live.current;
       void set(meRef, {
-        x: Math.trunc(current.x),
-        y: Math.trunc(current.y),
+        x: state.x,
+        y: state.y,
         name: sanitizeName(current.name),
-        dir: clamp(Math.trunc(current.dir ?? 4), 0, 7),
-        action: "idle" satisfies PlayerAction,
+        dir: state.dir,
+        action: state.action,
         figure: String(current.figure),
       }).catch(() => {});
 
@@ -181,10 +194,14 @@ export function useFishingRoom(options: EnterOptions) {
   const moveTo = useCallback(
     (x: number, y: number) => {
       if (!rtdb) return;
+      const tx = Math.trunc(x);
+      const ty = Math.trunc(y);
+      const dir = directionBetween({ x: live.current.x, y: live.current.y }, { x: tx, y: ty });
+      live.current = { x: tx, y: ty, dir, action: "walk" };
       void update(ref(rtdb, path), {
-        x: Math.trunc(x),
-        y: Math.trunc(y),
-        dir: 4,
+        x: tx,
+        y: ty,
+        dir,
         action: "walk" satisfies PlayerAction,
       }).catch(() => {});
     },
@@ -198,6 +215,12 @@ export function useFishingRoom(options: EnterOptions) {
       if (typeof patch?.dir === "number") payload.dir = clamp(Math.trunc(patch.dir), 0, 7);
       if (typeof patch?.x === "number") payload.x = Math.trunc(patch.x);
       if (typeof patch?.y === "number") payload.y = Math.trunc(patch.y);
+      live.current = {
+        x: typeof payload.x === "number" ? payload.x : live.current.x,
+        y: typeof payload.y === "number" ? payload.y : live.current.y,
+        dir: typeof payload.dir === "number" ? payload.dir : live.current.dir,
+        action,
+      };
       void update(ref(rtdb, path), payload).catch(() => {});
     },
     [path],
@@ -206,7 +229,9 @@ export function useFishingRoom(options: EnterOptions) {
   const setDirection = useCallback(
     (dir: number) => {
       if (!rtdb) return;
-      void update(ref(rtdb, path), { dir: clamp(Math.trunc(dir), 0, 7) }).catch(() => {});
+      const next = clamp(Math.trunc(dir), 0, 7);
+      live.current = { ...live.current, dir: next };
+      void update(ref(rtdb, path), { dir: next }).catch(() => {});
     },
     [path],
   );
@@ -221,15 +246,30 @@ export function useFishingRoom(options: EnterOptions) {
 
   const sendMessage = useCallback(
     (text: string) => {
-      if (!rtdb) return false;
+      const database = rtdb;
+      if (!database) return false;
       const clean = sanitizeText(text);
       if (!clean) return false;
-      void push(ref(rtdb, `rooms/${roomId}/chat`), {
+      const chatPath = `rooms/${roomId}/chat`;
+      void push(ref(database, chatPath), {
         playerId: options.playerId,
         name: sanitizeName(options.name),
         text: clean,
         timestamp: Date.now(),
-      }).catch(() => {});
+      })
+        .then(() =>
+          // mantém o histórico curto: o banco não cresce para sempre
+          get(query(ref(database, chatPath), limitToLast(MAX_CHAT_MESSAGES + 20))),
+        )
+        .then((snapshot) => {
+          const raw = (snapshot.val() ?? {}) as Record<string, unknown>;
+          const keys = Object.keys(raw);
+          if (keys.length <= MAX_CHAT_MESSAGES) return;
+          for (const stale of keys.slice(0, keys.length - MAX_CHAT_MESSAGES)) {
+            void remove(ref(database, `${chatPath}/${stale}`)).catch(() => {});
+          }
+        })
+        .catch(() => {});
       return true;
     },
     [options.name, options.playerId, roomId],

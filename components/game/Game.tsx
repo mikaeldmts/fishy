@@ -233,6 +233,11 @@ export default function Game({
       if (!next) return;
       const previousLevel = playerRef.current.level;
       setPlayer(next);
+      // O resumo de AFK continua crescendo enquanto o jogador está na sala:
+      // sem isto o botão "Coletar" nunca aparecia sem recarregar a página.
+      if (next.afkDigest && !next.afkDigest.collected) {
+        setDigest(next.afkDigest);
+      }
       if (next.level > previousLevel) {
         showToast(`Nível ${next.level}! ${next.levelTitle}`, "level");
       }
@@ -403,6 +408,7 @@ export default function Game({
       goPhase("idle");
       const shore = nearestShore(tileRef.current, water);
       if (!shore) {
+        room.setAction("idle", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
         showHint("Chegue mais perto da água para pescar.");
         return;
       }
@@ -417,7 +423,7 @@ export default function Game({
       }
       showHint("Indo até a margem…");
     },
-    [beginCast, clearFishTimers, goPhase, showHint, walkTo],
+    [beginCast, clearFishTimers, goPhase, room, showHint, walkTo],
   );
 
   const sitDown = useCallback(
@@ -778,8 +784,14 @@ export default function Game({
   }, [chatLog]);
 
   const now = timeRef.current;
-  const online = Math.max(1, Object.keys(room.players).length);
   const afkGhosts = ghosts;
+  // Um jogador AFK aparece na sala e nos fantasmas: contar uma vez só.
+  const onlineIds = new Set<string>(Object.keys(room.players));
+  for (const ghost of afkGhosts) {
+    if (ghost.id === me.id) continue;
+    if (!room.players[String(ghost.id)]) onlineIds.add(`ghost-${ghost.id}`);
+  }
+  const online = Math.max(1, onlineIds.size);
 
   const activeBubbles = useCallback(
     (playerId: string) =>
@@ -872,7 +884,7 @@ export default function Game({
         <div className="hb-room-title">
           <strong>Lago dos Pinheiros</strong>
           <em>
-            {biome.name} · nível {player.lakeLevel} · {online + afkGhosts.length} pescando
+            {biome.name} · nível {player.lakeLevel} · {online} pescando
           </em>
         </div>
 
@@ -1073,7 +1085,7 @@ export default function Game({
           <div className="hb-panel">
             <header className="hb-panel-head">
               <span>No lago</span>
-              <b>{online + afkGhosts.length}</b>
+              <b>{online}</b>
             </header>
             <ul className="hb-player-list">
               <li>

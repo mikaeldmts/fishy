@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     `;
   } else {
     // desligar: credita o que já estava na linha antes de parar
-    await processAfk();
+    await processAfk(user.id);
     await db()`
       update users
       set afk_fishing = false, afk_since = null, afk_last_catch = null
