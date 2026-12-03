@@ -1,149 +1,219 @@
-// Geometria e regras da sala do Lago (compartilhado entre servidor e cliente).
+// Motor isométrico e regras da sala do Lago (compartilhado entre servidor e cliente).
+// Geometria derivada do cliente bobba (tiles 64x32, profundidade = x + y).
 
-export const ROOM_W = 17;
-export const ROOM_H = 13;
+export const ROOM_W = 18;
+export const ROOM_H = 14;
 export const TILE_W = 64;
 export const TILE_H = 32;
 export const HALF_W = TILE_W / 2;
 export const HALF_H = TILE_H / 2;
-export const WALL_H = 178;
-export const STEP_MS = 260; // tempo de um passo entre tiles (igual ao Habbo)
+export const TOP_PAD = 96;
+export const STEP_MS = 240; // um tile por passo, como no Habbo
 
-// '~' água, '.' deck de madeira. Areia é derivada da borda da água.
-const MAP_SRC = [
-  ".................",
-  ".................",
-  ".................",
-  "...~~~...........",
-  "..~~~~~..........",
-  ".~~~~~~~.........",
-  "~~~~~~~~~........",
-  "~~~~~~~~~~.......",
-  "~~~~~~~~~~~......",
-  "~~~~~~~~~~~~.....",
-  "~~~~~~~~~~~~.....",
-  "~~~~~~~~~~~~~....",
-  "~~~~~~~~~~~~~....",
+export type TileKind = "grass" | "sand" | "pier" | "water";
+
+/** Onde a água termina em cada linha (tiles com x < edge são água). */
+const WATER_EDGE = [4, 4, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+export type Tile = { x: number; y: number };
+
+/** Píer de madeira sobre o lago + plataforma na margem. */
+function isPier(x: number, y: number): boolean {
+  if (y >= 7 && y <= 10 && x >= 11 && x <= 13) return true;
+  if ((y === 8 || y === 9) && x >= 5 && x <= 12) return true;
+  if (y === 7 && x >= 5 && x <= 9) return true;
+  return false;
+}
+
+/** Bancos: tiles caminháveis onde o avatar pode sentar. */
+export const SEATS: Tile[] = [
+  { x: 14, y: 4 },
+  { x: 14, y: 5 },
+  { x: 14, y: 13 },
+  { x: 13, y: 12 },
+  { x: 8, y: 7 },
 ];
-
-export type TileKind = "deck" | "sand" | "water";
-
-const baseKind = (x: number, y: number): TileKind => {
-  const row = MAP_SRC[y];
-  if (!row) return "deck";
-  return row[x] === "~" ? "water" : "deck";
-};
-
-export const isWater = (x: number, y: number) => baseKind(x, y) === "water";
 
 export const inRoom = (x: number, y: number) =>
   Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < ROOM_W && y >= 0 && y < ROOM_H;
 
-const touchingWater = (x: number, y: number) =>
-  isWater(x + 1, y) || isWater(x - 1, y) || isWater(x, y + 1) || isWater(x, y - 1);
+const waterEdge = (y: number) => WATER_EDGE[y] ?? ROOM_W;
+
+export function isWater(x: number, y: number): boolean {
+  if (!inRoom(x, y)) return false;
+  return x < waterEdge(y);
+}
+
+const landKind = (x: number, y: number): TileKind => {
+  if (isPier(x, y)) return "pier";
+  const touchesWater =
+    isWater(x + 1, y) || isWater(x - 1, y) || isWater(x, y + 1) || isWater(x, y - 1);
+  return touchesWater ? "sand" : "grass";
+};
 
 export function tileKind(x: number, y: number): TileKind {
   if (!inRoom(x, y)) return "water";
-  const kind = baseKind(x, y);
-  if (kind === "deck" && touchingWater(x, y)) return "sand";
-  return kind;
+  // o píer avança sobre o lago: madeira vence a água
+  if (isPier(x, y)) return "pier";
+  return isWater(x, y) ? "water" : landKind(x, y);
 }
 
 export function isWalkable(x: number, y: number): boolean {
-  return inRoom(x, y) && baseKind(x, y) === "deck";
+  if (!inRoom(x, y)) return false;
+  return tileKind(x, y) !== "water";
 }
 
-export type Tile = { x: number; y: number };
+export function isSeat(x: number, y: number): boolean {
+  return SEATS.some((seat) => seat.x === x && seat.y === y);
+}
 
-/** Busca em largura no grid: caminho mais curto até o tile, desviando da água. */
+export const seatAt = (x: number, y: number): Tile | null => SEATS.find((s) => s.x === x && s.y === y) ?? null;
+
+export function touchingWater(x: number, y: number): boolean {
+  return isWater(x + 1, y) || isWater(x - 1, y) || isWater(x, y + 1) || isWater(x, y - 1);
+}
+
+/** Tile de margem (píer, areia ou grama) onde dá para lançar a linha. */
+export function isFishingSpot(x: number, y: number): boolean {
+  return isWalkable(x, y) && touchingWater(x, y);
+}
+
+const DIRS: Array<{ dx: number; dy: number; dir: number }> = [
+  { dx: -1, dy: -1, dir: 0 },
+  { dx: 0, dy: -1, dir: 1 },
+  { dx: 1, dy: -1, dir: 2 },
+  { dx: 1, dy: 0, dir: 3 },
+  { dx: 1, dy: 1, dir: 4 },
+  { dx: 0, dy: 1, dir: 5 },
+  { dx: -1, dy: 1, dir: 6 },
+  { dx: -1, dy: 0, dir: 7 },
+];
+
+/** Direção Habbo (0-7) de um tile para outro. */
+export function directionBetween(from: Tile, to: Tile): number {
+  const dx = Math.sign(to.x - from.x);
+  const dy = Math.sign(to.y - from.y);
+  if (dx === 0 && dy === 0) return 4;
+  return DIRS.find((d) => d.dx === dx && d.dy === dy)?.dir ?? 4;
+}
+
+/** A* em 8 direções, sem cortar quinas, com heurística octile. */
 export function findPath(from: Tile, to: Tile): Tile[] {
-  if (!isWalkable(to.x, to.y)) return [];
+  if (!isWalkable(from.x, from.y) || !isWalkable(to.x, to.y)) return [];
   if (from.x === to.x && from.y === to.y) return [];
 
-  const startKey = `${from.x},${from.y}`;
-  const targetKey = `${to.x},${to.y}`;
-  const prev = new Map<string, Tile | null>([[startKey, null]]);
-  const queue: Tile[] = [from];
-  const dirs = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
+  const key = (x: number, y: number) => y * ROOM_W + x;
+  const startKey = key(from.x, from.y);
+  const goalKey = key(to.x, to.y);
+  const open = new Map<number, { tile: Tile; g: number; f: number }>();
+  const cameFrom = new Map<number, number>();
+  const gScore = new Map<number, number>([[startKey, 0]]);
+  const closed = new Set<number>();
 
-  while (queue.length) {
-    const current = queue.shift() as Tile;
-    if (current.x === to.x && current.y === to.y) break;
-    for (const [dx, dy] of dirs) {
-      const nx = current.x + dx;
-      const ny = current.y + dy;
-      const key = `${nx},${ny}`;
-      if (prev.has(key) || !isWalkable(nx, ny)) continue;
-      prev.set(key, current);
-      queue.push({ x: nx, y: ny });
-    }
-  }
+  const heuristic = (x: number, y: number) => {
+    const dx = Math.abs(x - to.x);
+    const dy = Math.abs(y - to.y);
+    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+  };
 
-  if (!prev.has(targetKey)) return [];
+  open.set(startKey, { tile: from, g: 0, f: heuristic(from.x, from.y) });
 
-  const path: Tile[] = [];
-  let cursor: Tile | null = to;
-  while (cursor && !(cursor.x === from.x && cursor.y === from.y)) {
-    path.push(cursor);
-    cursor = prev.get(`${cursor.x},${cursor.y}`) ?? null;
-  }
-  return path.reverse();
-}
-
-/** Tile de deck mais próximo de um ponto d'água, para o boneco pescar da margem. */
-export function nearestShore(from: Tile, water: Tile): Tile | null {
-  const candidates: Tile[] = [];
-  for (let radius = 1; radius <= 4; radius++) {
-    for (let dx = -radius; dx <= radius; dx++) {
-      for (let dy = -radius; dy <= radius; dy++) {
-        const x = water.x + dx;
-        const y = water.y + dy;
-        if (!isWalkable(x, y)) continue;
-        if (!(isWater(x + 1, y) || isWater(x - 1, y) || isWater(x, y + 1) || isWater(x, y - 1))) continue;
-        candidates.push({ x, y });
+  while (open.size) {
+    let bestKey = -1;
+    let best: { tile: Tile; g: number; f: number } | null = null;
+    for (const [k, node] of open) {
+      if (!best || node.f < best.f) {
+        best = node;
+        bestKey = k;
       }
     }
-    if (candidates.length) break;
+    if (!best) break;
+    open.delete(bestKey);
+    if (bestKey === goalKey) {
+      const path: Tile[] = [];
+      let cursor: number | undefined = goalKey;
+      while (cursor !== undefined && cursor !== startKey) {
+        path.push({ x: cursor % ROOM_W, y: Math.floor(cursor / ROOM_W) });
+        cursor = cameFrom.get(cursor);
+      }
+      return path.reverse();
+    }
+    closed.add(bestKey);
+
+    for (const step of DIRS) {
+      const nx = best.tile.x + step.dx;
+      const ny = best.tile.y + step.dy;
+      if (!isWalkable(nx, ny)) continue;
+      // sem atravessar quinas diagonais
+      if (step.dx !== 0 && step.dy !== 0) {
+        if (!isWalkable(best.tile.x + step.dx, best.tile.y) || !isWalkable(best.tile.x, best.tile.y + step.dy)) {
+          continue;
+        }
+      }
+      const nk = key(nx, ny);
+      if (closed.has(nk)) continue;
+      const moving = step.dx !== 0 && step.dy !== 0 ? Math.SQRT2 : 1;
+      const tentative = best.g + moving;
+      if (tentative >= (gScore.get(nk) ?? Infinity)) continue;
+      gScore.set(nk, tentative);
+      cameFrom.set(nk, bestKey);
+      open.set(nk, { tile: { x: nx, y: ny }, g: tentative, f: tentative + heuristic(nx, ny) });
+    }
   }
-  if (!candidates.length) return null;
-  candidates.sort(
-    (a, b) => Math.abs(a.x - from.x) + Math.abs(a.y - from.y) - (Math.abs(b.x - from.x) + Math.abs(b.y - from.y)),
-  );
-  return candidates[0];
+
+  return [];
+}
+
+/** Tile caminhável mais próximo do lago (usado ao clicar na água). */
+export function nearestShore(from: Tile, water: Tile, maxDistance = 6): Tile | null {
+  let best: Tile | null = null;
+  let bestCost = Infinity;
+
+  for (let radius = 1; radius <= maxDistance; radius++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+        const x = water.x + dx;
+        const y = water.y + dy;
+        if (!isFishingSpot(x, y)) continue;
+        const cost = findPath(from, { x, y }).length;
+        if (cost > 0 && cost < bestCost) {
+          best = { x, y };
+          bestCost = cost;
+        }
+      }
+    }
+    if (best) return best;
+  }
+
+  return best;
 }
 
 export function spawnTile(userId: number): Tile {
   const spots: Tile[] = [
-    { x: 11, y: 5 },
-    { x: 12, y: 6 },
-    { x: 11, y: 7 },
-    { x: 10, y: 4 },
-    { x: 13, y: 5 },
-    { x: 12, y: 3 },
-    { x: 12, y: 8 },
-    { x: 13, y: 7 },
+    { x: 14, y: 6 },
+    { x: 15, y: 7 },
+    { x: 13, y: 9 },
+    { x: 15, y: 5 },
+    { x: 12, y: 10 },
+    { x: 16, y: 8 },
   ];
-  return spots[userId % spots.length];
+  return spots[Math.abs(userId) % spots.length];
 }
 
 /** Projeção isométrica: tile -> centro em px do SVG. */
 export function project(x: number, y: number) {
   return {
     sx: (x - y) * HALF_W + (ROOM_H - 1) * HALF_W,
-    sy: (x + y) * HALF_H + WALL_H,
+    sy: (x + y) * HALF_H + TOP_PAD,
   };
 }
 
 export const VIEWBOX = {
-  x: -HALF_W,
-  y: -2 * HALF_H,
-  w: (ROOM_W + ROOM_H) * HALF_W,
-  h: (ROOM_W + ROOM_H - 2) * HALF_H + WALL_H + 3 * HALF_H,
+  x: -HALF_W - 48,
+  y: TOP_PAD - 96,
+  w: (ROOM_W + ROOM_H) * HALF_W + 96,
+  h: (ROOM_W + ROOM_H - 2) * HALF_H + 210,
 };
 export const VIEWBOX_RATIO = `${VIEWBOX.w} / ${VIEWBOX.h}`;
 
@@ -153,66 +223,44 @@ export type Fish = {
   min: number;
   max: number;
   color: string;
+  coins: number;
+  rare?: boolean;
 };
 
 export const FISH: Fish[] = [
-  { name: "Lambari", weight: 34, min: 4, max: 12, color: "#b8c9d6" },
-  { name: "Piaba", weight: 26, min: 8, max: 18, color: "#c9b98f" },
-  { name: "Tilápia", weight: 16, min: 18, max: 34, color: "#8f9aa5" },
-  { name: "Bagre", weight: 10, min: 28, max: 52, color: "#6d6257" },
-  { name: "Traíra", weight: 7, min: 30, max: 58, color: "#5c6b4a" },
-  { name: "Tucunaré", weight: 4.2, min: 35, max: 62, color: "#a88b3f" },
-  { name: "Dourado", weight: 1.7, min: 45, max: 78, color: "#d8a83a" },
-  { name: "Pintado", weight: 0.8, min: 60, max: 96, color: "#8a8a8a" },
-  { name: "Pirarucu", weight: 0.25, min: 90, max: 150, color: "#9fae9a" },
-  { name: "Peixe-dourado raro", weight: 0.05, min: 120, max: 190, color: "#f0c419" },
+  { name: "Lambari", weight: 34, min: 4, max: 12, color: "#b8c9d6", coins: 2 },
+  { name: "Piaba", weight: 26, min: 8, max: 18, color: "#c9b98f", coins: 3 },
+  { name: "Tilápia", weight: 16, min: 18, max: 34, color: "#8f9aa5", coins: 5 },
+  { name: "Bagre", weight: 10, min: 28, max: 52, color: "#6d6257", coins: 8 },
+  { name: "Traíra", weight: 7, min: 30, max: 58, color: "#5c6b4a", coins: 11 },
+  { name: "Tucunaré", weight: 4.2, min: 35, max: 62, color: "#a88b3f", coins: 16 },
+  { name: "Dourado", weight: 1.7, min: 45, max: 78, color: "#d8a83a", coins: 24 },
+  { name: "Pintado", weight: 0.8, min: 60, max: 96, color: "#8a8a8a", coins: 34 },
+  { name: "Pirarucu", weight: 0.25, min: 90, max: 150, color: "#9fae9a", coins: 52, rare: true },
+  { name: "Peixe-dourado raro", weight: 0.05, min: 120, max: 190, color: "#f0c419", coins: 120, rare: true },
 ];
 
-export function rollFish(): { name: string; size: number; color: string } {
+export function fishByName(name: string): Fish | undefined {
+  return FISH.find((fish) => fish.name === name);
+}
+
+export function rollFish(): { name: string; size: number; color: string; coins: number; rare: boolean } {
   const total = FISH.reduce((sum, f) => sum + f.weight, 0);
   let roll = Math.random() * total;
   for (const fish of FISH) {
     roll -= fish.weight;
     if (roll <= 0) {
       const size = Math.round(fish.min + Math.random() * (fish.max - fish.min));
-      return { name: fish.name, size, color: fish.color };
+      const bonus = Math.floor(size / 12);
+      return { name: fish.name, size, color: fish.color, coins: fish.coins + bonus, rare: !!fish.rare };
     }
   }
   const fallback = FISH[0];
-  return { name: fallback.name, size: fallback.min, color: fallback.color };
+  return { name: fallback.name, size: fallback.min, color: fallback.color, coins: fallback.coins, rare: false };
 }
 
 export const BITE_MIN_MS = 1800;
 export const BITE_MAX_MS = 4200;
 export const BITE_WINDOW_MS = 1500;
 
-export type PlayerState = "idle" | "walk" | "fish";
-
-export type RoomPlayer = {
-  id: number;
-  username: string;
-  look: LookLike;
-  x: number;
-  y: number;
-  path: Tile[];
-  pathAgeMs: number;
-  dir: number;
-  state: PlayerState;
-  fishAgeMs: number | null;
-  chat: string | null;
-  chatAgeMs: number | null;
-};
-
-export type LookLike = {
-  skin: string;
-  shirt: string;
-  hair: string;
-  hairstyle: "short" | "spiky" | "long" | "buzz" | "sidepart";
-  face: "smile" | "neutral" | "happy" | "wink";
-  outfit: "tee" | "hoodie" | "jacket" | "sweater" | "vest" | "dress";
-  pants: "jeans" | "shorts" | "skirt";
-  pantsColor: string;
-  shoes: "sneakers" | "boots" | "flats";
-  shoeColor: string;
-  accessory: "none" | "glasses" | "sunglasses" | "cap" | "headphones" | "beanie";
-};
+export type PlayerAction = "idle" | "walk" | "fish" | "sit" | "afk";

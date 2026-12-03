@@ -7,63 +7,60 @@ import {
   BITE_MIN_MS,
   BITE_WINDOW_MS,
   STEP_MS,
+  directionBetween,
   findPath,
-  isWater,
+  isSeat,
   isWalkable,
+  isWater,
   nearestShore,
   project,
   spawnTile,
-  type LookLike,
-  type PlayerState,
+  type PlayerAction,
   type Tile,
 } from "@/lib/room";
-import RoomStatic from "./RoomStatic";
-import Entities, { type ActorView } from "./Entities";
-import { FURNITURE, FurnitureItem } from "./Furniture";
-import { AvatarHead } from "./AvatarSprite";
-import { normalizeLook } from "@/lib/avatar";
+import type { AvatarAction } from "@/lib/habbo/avatar";
+import { useFishingRoom } from "@/hooks/useFishingRoom";
+import IsoRoom, { type RoomActor } from "./IsoRoom";
+import { HabboAvatar } from "./HabboAvatar";
+import Wardrobe from "./Wardrobe";
+import Backpack, { type BackpackFish } from "./Backpack";
 
 type Me = {
   id: number;
   username: string;
-  look: LookLike;
+  figure: string;
+  coins: number;
   fishCaught: number;
   bestFish: string | null;
   afkFishing: boolean;
 };
 
-type Peer = {
-  id: number;
-  username: string;
-  look: LookLike;
-  x: number;
-  y: number;
+type PeerMotion = {
+  tile: Tile;
   path: Tile[];
-  pathAgeMs: number;
+  startedAt: number;
   dir: number;
-  state: PlayerState;
-  fishAgeMs: number | null;
-  chat: string | null;
-  chatAgeMs: number | null;
-  chatAt: number | null;
-  fishCaught: number;
-  receivedAt: number;
+  action: PlayerAction;
+  name: string;
+  figure: string;
 };
 
+type Bubble = { key: string; playerId: string; text: string; at: number };
 type ChatEntry = { key: number; who: string; text: string; system?: boolean };
+type Phase = "idle" | "waiting" | "bite";
 
-const DEFAULT_HINT = "Clique no chão para andar · na água para pescar";
+const DEFAULT_HINT = "Clique no chão para andar · na água para pescar · Enter abre o chat";
 const BUBBLE_MS = 9000;
 
 function walkPosition(path: Tile[], ageMs: number) {
-  if (path.length === 0) return { x: 0, y: 0, walking: false, flip: false };
-  if (path.length === 1) return { x: path[0].x, y: path[0].y, walking: false, flip: false };
+  if (path.length === 0) return { x: 0, y: 0, walking: false };
+  if (path.length === 1) return { x: path[0].x, y: path[0].y, walking: false };
 
   const steps = path.length - 1;
   const index = Math.floor(Math.max(0, ageMs) / STEP_MS);
   if (index >= steps) {
     const last = path[path.length - 1];
-    return { x: last.x, y: last.y, walking: false, flip: false };
+    return { x: last.x, y: last.y, walking: false };
   }
   const t = (Math.max(0, ageMs) % STEP_MS) / STEP_MS;
   const a = path[index];
@@ -72,8 +69,14 @@ function walkPosition(path: Tile[], ageMs: number) {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
     walking: true,
-    flip: project(b.x, b.y).sx < project(a.x, a.y).sx,
   };
+}
+
+function actionToAvatar(action: PlayerAction): AvatarAction {
+  if (action === "walk") return "wlk";
+  if (action === "sit") return "sit";
+  if (action === "fish" || action === "afk") return "crr";
+  return "std";
 }
 
 function waterNear(tile: Tile, radius = 3): Tile | null {
@@ -81,88 +84,88 @@ function waterNear(tile: Tile, radius = 3): Tile | null {
   let bestDistance = Infinity;
   for (let dx = -radius; dx <= radius; dx++) {
     for (let dy = -radius; dy <= radius; dy++) {
-      const x = tile.x + dx;
-      const y = tile.y + dy;
-      if (!isWater(x, y)) continue;
+      if (!isWater(tile.x + dx, tile.y + dy)) continue;
       const distance = Math.abs(dx) + Math.abs(dy);
       if (distance < bestDistance) {
         bestDistance = distance;
-        best = { x, y };
+        best = { x: tile.x + dx, y: tile.y + dy };
       }
     }
   }
   return best;
 }
 
-function parsePath(value: unknown): Tile[] {
-  if (Array.isArray(value)) {
-    return value.filter(
-      (entry): entry is Tile =>
-        !!entry &&
-        typeof entry === "object" &&
-        Number.isInteger((entry as Tile).x) &&
-        Number.isInteger((entry as Tile).y),
-    );
-  }
-  if (typeof value === "string") {
-    try {
-      return parsePath(JSON.parse(value));
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
-export default function Game({ me }: { me: Me }) {
+export default function Game({ me, backpack: initialBackpack }: { me: Me; backpack: BackpackFish[] }) {
   const router = useRouter();
-  const [, setFrame] = useState(0);
-  const [peers, setPeers] = useState<Peer[]>([]);
-  const [chatText, setChatText] = useState("");
-  const [myFish, setMyFish] = useState(me.fishCaught);
-  const [afk, setAfk] = useState(me.afkFishing);
-  const afkRef = useRef(me.afkFishing);
-  const [hint, setHint] = useState(DEFAULT_HINT);
-  const [bite, setBite] = useState(false);
-  const [fishing, setFishing] = useState(false);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const [connecting, setConnecting] = useState(true);
-  const [chatLog, setChatLog] = useState<ChatEntry[]>([
-    {
-      key: 1,
-      who: "",
-      text: "Você entrou no Lago dos Pinheiros. Clique no chão para andar e na água para jogar a linha.",
-      system: true,
-    },
-  ]);
+  const myId = String(me.id);
+  const spawn = useMemo(() => spawnTile(me.id), [me.id]);
 
-  const posRef = useRef<Tile>(spawnTile(me.id));
-  const routeRef = useRef<{ path: Tile[]; startedAt: number } | null>(null);
-  const stateRef = useRef<PlayerState>("idle");
-  const fishAtRef = useRef<number | null>(null);
+  const room = useFishingRoom({
+    playerId: myId,
+    name: me.username,
+    figure: me.figure,
+    x: spawn.x,
+    y: spawn.y,
+    dir: 4,
+  });
+
+  const [figure, setFigure] = useState(me.figure);
+  const [coins, setCoins] = useState(me.coins);
+  const [fishCount, setFishCount] = useState(me.fishCaught);
+  const [backpack, setBackpack] = useState<BackpackFish[]>(initialBackpack);
+  const [afk, setAfk] = useState(me.afkFishing);
+  const [modal, setModal] = useState<"none" | "wardrobe" | "backpack">("none");
+  const [chatText, setChatText] = useState("");
+  const [hint, setHint] = useState(DEFAULT_HINT);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [chatLog, setChatLog] = useState<ChatEntry[]>([]);
+  const [, setTick] = useState(0);
+
+  const tileRef = useRef<Tile>(spawn);
+  const routeRef = useRef<{ path: Tile[]; startedAt: number; onArrive?: () => void } | null>(null);
   const dirRef = useRef(4);
-  const pendingChatRef = useRef<string | null>(null);
-  const myBubbleRef = useRef<{ text: string; at: number } | null>(null);
-  const biteRef = useRef(false);
-  const pendingFishRef = useRef<Tile | null>(null);
+  const actionRef = useRef<AvatarAction>("std");
+  const phaseRef = useRef<Phase>("idle");
+  const timeRef = useRef(0);
+  const peersRef = useRef<Map<string, PeerMotion>>(new Map());
+  const seenChatRef = useRef<Set<string>>(new Set());
+  const firstChatRef = useRef(true);
+  const logKeyRef = useRef(1);
   const biteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const escapeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const chatLogRef = useRef<HTMLDivElement>(null);
-  const knownPeersRef = useRef<Map<number, string>>(new Map());
-  const seenChatRef = useRef<Map<string, boolean>>(new Map());
-  const logKeyRef = useRef(2);
+  const afkRef = useRef(me.afkFishing);
 
-  const appendChat = useCallback((who: string, text: string, system = false) => {
-    setChatLog((log) => [...log.slice(-70), { key: logKeyRef.current++, who, text, system }]);
+  const goPhase = useCallback((next: Phase) => {
+    phaseRef.current = next;
+    setPhase(next);
   }, []);
 
-  const showHint = useCallback((text: string, resetAfter = 5000) => {
+  const appendChat = useCallback((who: string, text: string, system = false) => {
+    setChatLog((log) => [...log.slice(-80), { key: logKeyRef.current++, who, text, system }]);
+  }, []);
+
+  const pushBubble = useCallback((playerId: string, text: string) => {
+    setBubbles((list) =>
+      [...list.slice(-14), { key: `${playerId}-${Date.now()}-${Math.random()}`, playerId, text, at: Date.now() }].slice(-24),
+    );
+  }, []);
+
+  const showHint = useCallback((text: string, resetAfter = 5200) => {
     setHint(text);
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     hintTimerRef.current = resetAfter > 0 ? setTimeout(() => setHint(DEFAULT_HINT), resetAfter) : null;
+  }, []);
+
+  const showToast = useCallback((text: string) => {
+    setToast({ id: Date.now(), text });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3400);
   }, []);
 
   const clearFishTimers = useCallback(() => {
@@ -177,52 +180,79 @@ export default function Game({ me }: { me: Me }) {
   }, []);
 
   const stopFishing = useCallback(
-    (bubble?: string) => {
+    (bubbleText?: string, silent = false) => {
       clearFishTimers();
-      biteRef.current = false;
-      stateRef.current = "idle";
-      fishAtRef.current = null;
-      setBite(false);
-      setFishing(false);
-      if (bubble) myBubbleRef.current = { text: bubble, at: Date.now() };
+      goPhase("idle");
+      actionRef.current = "std";
+      if (!silent) {
+        room.setAction("idle", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
+      }
+      if (bubbleText) pushBubble(myId, bubbleText);
     },
-    [clearFishTimers],
+    [clearFishTimers, goPhase, myId, pushBubble, room],
   );
 
-  const castLine = useCallback(() => {
-    clearFishTimers();
-    stateRef.current = "fish";
-    fishAtRef.current = Date.now();
-    biteRef.current = false;
-    setBite(false);
-    setFishing(true);
-    showHint("Linha na água... espera o bote.", 0);
+  const beginCast = useCallback(
+    (shore: Tile, face: number) => {
+      clearFishTimers();
+      dirRef.current = face;
+      actionRef.current = "crr";
+      afkRef.current = false;
+      goPhase("waiting");
+      room.setAction("fish", { dir: face, x: shore.x, y: shore.y });
+      showHint("Linha na água… espera o bote.", 0);
 
-    const wait = BITE_MIN_MS + Math.random() * (BITE_MAX_MS - BITE_MIN_MS);
-    biteTimerRef.current = setTimeout(() => {
-      if (stateRef.current !== "fish") return;
-      biteRef.current = true;
-      setBite(true);
-      showHint("PUXE! Clique na tela agora!", 0);
-      escapeTimerRef.current = setTimeout(() => {
-        if (!biteRef.current) return;
-        stopFishing("Escapou...");
-        showHint("Essa escapou. Jogue a linha de novo.");
-      }, BITE_WINDOW_MS);
-    }, wait);
-  }, [clearFishTimers, showHint, stopFishing]);
+      const wait = BITE_MIN_MS + Math.random() * (BITE_MAX_MS - BITE_MIN_MS);
+      biteTimerRef.current = setTimeout(() => {
+        if (phaseRef.current !== "waiting") return;
+        goPhase("bite");
+        showHint("PUXE! Clique na tela agora!", 0);
+        escapeTimerRef.current = setTimeout(() => {
+          if (phaseRef.current !== "bite") return;
+          stopFishing("Escapou…");
+          showHint("Essa escapou. Jogue a linha de novo.");
+        }, BITE_WINDOW_MS);
+      }, wait);
+    },
+    [clearFishTimers, goPhase, room, showHint, stopFishing],
+  );
+
+  const walkTo = useCallback(
+    (target: Tile, onArrive?: () => void) => {
+      const from = tileRef.current;
+      if (from.x === target.x && from.y === target.y) {
+        onArrive?.();
+        return true;
+      }
+      const path = findPath(from, target);
+      if (!path.length) return false;
+
+      clearFishTimers();
+      goPhase("idle");
+      routeRef.current = { path: [from, ...path], startedAt: performance.now(), onArrive };
+      actionRef.current = "wlk";
+      afkRef.current = false;
+      room.moveTo(target.x, target.y);
+      return true;
+    },
+    [clearFishTimers, goPhase, room],
+  );
 
   const catchFish = useCallback(async () => {
-    if (!biteRef.current) return;
-    biteRef.current = false;
+    if (phaseRef.current !== "bite") return;
+
+    const shore = tileRef.current;
     clearFishTimers();
-    stateRef.current = "idle";
-    fishAtRef.current = null;
-    setBite(false);
-    setFishing(false);
+    goPhase("idle");
+    actionRef.current = "std";
+    room.setAction("idle", { dir: dirRef.current, x: shore.x, y: shore.y });
 
     try {
-      const response = await fetch("/api/fish/catch", { method: "POST" });
+      const response = await fetch("/api/fish/catch", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ x: shore.x, y: shore.y }),
+      });
       if (response.status === 401) {
         router.replace("/login");
         return;
@@ -231,90 +261,122 @@ export default function Game({ me }: { me: Me }) {
         fish?: string;
         size?: number;
         color?: string;
+        rare?: boolean;
+        coins?: number;
         fishCaught?: number;
         error?: string;
       };
-      if (!data.fish) {
-        stopFishing();
+      if (!data.fish || typeof data.size !== "number") {
         showHint(data.error ?? "A linha voltou vazia.");
         return;
       }
+
       const message = `Peguei um ${data.fish} de ${data.size} cm!`;
-      myBubbleRef.current = { text: message, at: Date.now() };
-      pendingChatRef.current = message;
+      pushBubble(myId, message);
       appendChat(me.username, message);
-      if (typeof data.fishCaught === "number") setMyFish(data.fishCaught);
-      setToast({ id: Date.now(), text: `${data.fish} · ${data.size} cm` });
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setToast(null), 3200);
-      showHint("Boa! Jogue a linha de novo quando quiser.");
+      showToast(`${data.fish} · ${data.size} cm · +${data.coins ?? 0} moedas`);
+
+      if (typeof data.coins === "number") setCoins(data.coins);
+      if (typeof data.fishCaught === "number") setFishCount(data.fishCaught);
+      setBackpack((list) =>
+        [
+          {
+            id: `local-${Date.now()}`,
+            fishName: data.fish as string,
+            size: data.size as number,
+            color: data.color ?? "#8f9aa5",
+            caughtAt: new Date().toISOString(),
+          },
+          ...list,
+        ].slice(0, 40),
+      );
+
+      if (data.rare) {
+        const announcement = `🎣 Fisguei um ${data.fish} RARO de ${data.size} cm!`;
+        room.sendMessage(announcement);
+        appendChat("", `${me.username} fisgou um ${data.fish} raro de ${data.size} cm!`, true);
+        showHint("Peixe raro! Todo o lago viu.", 6000);
+      } else {
+        showHint("Boa! Jogue a linha de novo quando quiser.");
+      }
     } catch {
-      stopFishing();
       showHint("Sem conexão para fisgar o peixe.");
     }
-  }, [appendChat, clearFishTimers, me.username, router, showHint, stopFishing]);
-
-  const walkTo = useCallback((target: Tile) => {
-    const steps = findPath(posRef.current, target);
-    if (!steps.length) return false;
-    routeRef.current = { path: [posRef.current, ...steps], startedAt: performance.now() };
-    stateRef.current = "walk";
-    return true;
-  }, []);
+  }, [appendChat, clearFishTimers, goPhase, me.username, myId, pushBubble, room, router, showHint, showToast]);
 
   const startFishing = useCallback(
     (water: Tile) => {
-      stopFishing();
-      const shore = nearestShore(posRef.current, water);
+      clearFishTimers();
+      goPhase("idle");
+      const shore = nearestShore(tileRef.current, water);
       if (!shore) {
         showHint("Chegue mais perto da água para pescar.");
         return;
       }
-      if (shore.x === posRef.current.x && shore.y === posRef.current.y) {
-        castLine();
+      const face = directionBetween(shore, water);
+      if (shore.x === tileRef.current.x && shore.y === tileRef.current.y) {
+        beginCast(shore, face);
         return;
       }
-      if (!walkTo(shore)) {
+      if (!walkTo(shore, () => beginCast(shore, face))) {
         showHint("Não achei caminho até a margem.");
         return;
       }
-      pendingFishRef.current = water;
-      showHint("Indo até a margem...");
+      showHint("Indo até a margem…");
     },
-    [castLine, showHint, stopFishing, walkTo],
+    [beginCast, clearFishTimers, goPhase, showHint, walkTo],
+  );
+
+  const sitDown = useCallback(
+    (seat: Tile) => {
+      clearFishTimers();
+      goPhase("idle");
+      const face = directionBetween(seat, { x: seat.x - 1, y: seat.y - 1 });
+      dirRef.current = face;
+      actionRef.current = "sit";
+      afkRef.current = false;
+      room.setAction("sit", { dir: face, x: seat.x, y: seat.y });
+      showHint("Sentado no banco. Clique no chão para levantar.");
+    },
+    [clearFishTimers, goPhase, room, showHint],
   );
 
   const handleTileClick = useCallback(
     (x: number, y: number) => {
-      if (biteRef.current) {
+      if (phaseRef.current === "bite") {
         void catchFish();
         return;
       }
       if (isWater(x, y)) {
+        stopFishing(undefined, true);
         startFishing({ x, y });
         return;
       }
       if (!isWalkable(x, y)) return;
-      pendingFishRef.current = null;
-      if (stateRef.current !== "idle") stopFishing();
+      if (phaseRef.current !== "idle") stopFishing(undefined, true);
+      if (isSeat(x, y)) {
+        walkTo({ x, y }, () => sitDown({ x, y }));
+        return;
+      }
+      actionRef.current = "std";
       walkTo({ x, y });
     },
-    [catchFish, startFishing, stopFishing, walkTo],
+    [catchFish, sitDown, startFishing, stopFishing, walkTo],
   );
 
   const fishButton = useCallback(() => {
-    if (biteRef.current) {
+    if (phaseRef.current === "bite") {
       void catchFish();
       return;
     }
-    if (stateRef.current === "fish") {
+    if (phaseRef.current === "waiting") {
       stopFishing("Recolhi a linha.");
       showHint(DEFAULT_HINT);
       return;
     }
-    const water = waterNear(posRef.current);
+    const water = waterNear(tileRef.current, 4);
     if (!water) {
-      showHint("Não tem água por aqui. Vá até a margem.");
+      showHint("Não tem água por aqui. Vá até a margem do lago.");
       return;
     }
     startFishing(water);
@@ -325,12 +387,15 @@ export default function Game({ me }: { me: Me }) {
       event.preventDefault();
       const text = chatText.trim();
       if (!text) return;
-      pendingChatRef.current = text;
-      myBubbleRef.current = { text, at: Date.now() };
-      appendChat(me.username, text);
+      if (room.sendMessage(text)) {
+        pushBubble(myId, text);
+        appendChat(me.username, text);
+      } else {
+        showHint("Chat indisponível: configure o Firebase.");
+      }
       setChatText("");
     },
-    [appendChat, chatText, me.username],
+    [appendChat, chatText, me.username, myId, pushBubble, room, showHint],
   );
 
   const toggleAfk = useCallback(async () => {
@@ -341,24 +406,38 @@ export default function Game({ me }: { me: Me }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ enabled: next }),
       });
-      if (!response.ok) return;
+      if (!response.ok) {
+        showHint("Não foi possível mudar a pesca AFK.");
+        return;
+      }
+      clearFishTimers();
+      goPhase("idle");
       setAfk(next);
       afkRef.current = next;
       if (next) {
-        stateRef.current = "fish";
-        fishAtRef.current = Date.now();
-        setFishing(true);
-        showHint("Pesca AFK ativada. Você continua pescando mesmo offline.", 0);
+        actionRef.current = "crr";
+        room.setAction("afk", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
+        showHint("Pesca AFK ligada: você continua pescando mesmo fora da sala.", 0);
       } else {
-        stateRef.current = "idle";
-        fishAtRef.current = null;
-        setFishing(false);
-        showHint("Pesca AFK desativada.");
+        actionRef.current = "std";
+        room.setAction("idle", { dir: dirRef.current, x: tileRef.current.x, y: tileRef.current.y });
+        showHint("Pesca AFK desligada.");
       }
     } catch {
       showHint("Não foi possível mudar a pesca AFK.");
     }
-  }, [afk, showHint]);
+  }, [afk, clearFishTimers, goPhase, room, showHint]);
+
+  const saveFigure = useCallback(
+    async (next: string) => {
+      setFigure(next);
+      room.setFigure(next);
+      setModal("none");
+      showToast("Visual atualizado!");
+      showHint("Novo visual salvo no seu cadastro.");
+    },
+    [room, showHint, showToast],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -369,143 +448,130 @@ export default function Game({ me }: { me: Me }) {
     }
   }, [router]);
 
-  // loop de animação
+  // loop de animação (posições + frames dos avatares)
   useEffect(() => {
     let raf = 0;
     let last = 0;
     const loop = (time: number) => {
       raf = requestAnimationFrame(loop);
-      if (time - last < 32) return;
+      if (time - last < 50) return;
       last = time;
+      timeRef.current = time;
 
       const route = routeRef.current;
       if (route) {
         const index = Math.floor((time - route.startedAt) / STEP_MS);
         const steps = route.path.length - 1;
         if (index >= steps) {
-          posRef.current = route.path[route.path.length - 1];
+          tileRef.current = route.path[route.path.length - 1];
           routeRef.current = null;
-          if (stateRef.current === "walk") stateRef.current = "idle";
-          const water = pendingFishRef.current;
-          pendingFishRef.current = null;
-          if (water) castLine();
+          if (actionRef.current === "wlk") actionRef.current = "std";
+          route.onArrive?.();
         } else if (index >= 0) {
-          posRef.current = route.path[index];
+          dirRef.current = directionBetween(route.path[index], route.path[index + 1]);
         }
       }
-      setFrame((value) => (value + 1) % 100000);
+
+      for (const motion of peersRef.current.values()) {
+        if (!motion.path.length) continue;
+        const index = Math.floor((time - motion.startedAt) / STEP_MS);
+        const steps = motion.path.length - 1;
+        if (index >= steps) {
+          motion.tile = motion.path[motion.path.length - 1];
+          motion.path = [];
+        } else if (index >= 0) {
+          motion.dir = directionBetween(motion.path[index], motion.path[index + 1]);
+        }
+      }
+
+      setTick((value) => (value + 1) % 1_000_000);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [castLine]);
+  }, []);
 
-  // loop de rede
-  const applyPeersRef = useRef<((rows: unknown) => void) | null>(null);
-
+  // sincroniza jogadores do Firebase com o pathfinding local
   useEffect(() => {
-    applyPeersRef.current = (raw: unknown) => {
-      const rows = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
-      const receivedAt = Date.now();
-      const list: Peer[] = [];
+    const now = performance.now();
+    const seen = new Set<string>();
 
-      for (const row of rows) {
-        const id = Number(row.id);
-        if (!Number.isFinite(id) || id === me.id) continue;
-        const look = normalizeLook(row.look) as LookLike;
-        const peer: Peer = {
-          id,
-          username: String(row.username ?? "anônimo"),
-          look,
-          x: Number(row.x) || 0,
-          y: Number(row.y) || 0,
-          path: parsePath(row.path),
-          pathAgeMs: Number(row.pathAgeMs) || 0,
-          dir: Number(row.dir) || 4,
-          state: (row.state === "fish" ? "fish" : row.state === "walk" ? "walk" : "idle") as PlayerState,
-          fishAgeMs: row.fishAgeMs === null || row.fishAgeMs === undefined ? null : Number(row.fishAgeMs),
-          chat: typeof row.chat === "string" ? row.chat : null,
-          chatAgeMs: row.chatAgeMs === null || row.chatAgeMs === undefined ? null : Number(row.chatAgeMs),
-          chatAt: row.chatAt === null || row.chatAt === undefined ? null : Number(row.chatAt),
-          fishCaught: Number(row.fishCaught) || 0,
-          receivedAt,
-        };
-        list.push(peer);
+    for (const player of Object.values(room.players)) {
+      if (player.id === myId) continue;
+      if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) continue;
+      seen.add(player.id);
+      const target = { x: Math.trunc(player.x), y: Math.trunc(player.y) };
+      const existing = peersRef.current.get(player.id);
 
-        if (!knownPeersRef.current.has(id)) {
-          knownPeersRef.current.set(id, peer.username);
-          appendChat("", `${peer.username} entrou no lago.`, true);
-        }
+      if (!existing) {
+        peersRef.current.set(player.id, {
+          tile: target,
+          path: [],
+          startedAt: now,
+          dir: player.dir,
+          action: player.action,
+          name: player.name,
+          figure: player.figure,
+        });
+        continue;
+      }
 
-        if (peer.chat && peer.chatAgeMs !== null && peer.chatAgeMs < 3000 && peer.chatAt !== null) {
-          const chatKey = `${id}:${peer.chatAt}`;
-          if (!seenChatRef.current.has(chatKey)) {
-            seenChatRef.current.set(chatKey, true);
-            appendChat(peer.username, peer.chat);
+      existing.name = player.name;
+      existing.figure = player.figure;
+      existing.action = player.action;
+
+      if (existing.tile.x !== target.x || existing.tile.y !== target.y) {
+        if (!existing.path.length) {
+          const path = findPath(existing.tile, target);
+          if (path.length) {
+            existing.path = path;
+            existing.startedAt = now;
+          } else {
+            existing.tile = target;
           }
         }
       }
+      if (!existing.path.length) existing.dir = player.dir;
+    }
 
-      const alive = new Set(list.map((peer) => peer.id));
-      for (const [id, name] of [...knownPeersRef.current.entries()]) {
-        if (!alive.has(id)) {
-          knownPeersRef.current.delete(id);
-          appendChat("", `${name} saiu do lago.`, true);
-        }
-      }
-      if (seenChatRef.current.size > 300) seenChatRef.current.clear();
+    for (const id of [...peersRef.current.keys()]) {
+      if (!seen.has(id)) peersRef.current.delete(id);
+    }
+  }, [room.players, myId]);
 
-      setPeers(list);
-      setConnecting(false);
-    };
-  }, [appendChat, me.id]);
-
+  // chat: histórico inicial e mensagens novas viram balões
   useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const tick = async () => {
-      const route = routeRef.current;
-      const payload = {
-        x: posRef.current.x,
-        y: posRef.current.y,
-        path: route ? route.path : [],
-        pathAgeMs: route ? Math.min(120000, performance.now() - route.startedAt) : 0,
-        dir: dirRef.current,
-        state: afkRef.current && stateRef.current !== "walk" ? "fish" : stateRef.current,
-        fishAgeMs: fishAtRef.current ? Date.now() - fishAtRef.current : null,
-        chat: pendingChatRef.current,
-      };
-      pendingChatRef.current = null;
-
-      try {
-        const response = await fetch("/api/room/tick", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (response.status === 401) {
-          window.location.href = "/login";
-          return;
-        }
-        if (response.ok) {
-          const data = (await response.json()) as { players?: unknown };
-          if (!active) return;
-          applyPeersRef.current?.(data.players);
-        }
-      } catch {
-        // tenta de novo no próximo tick
+    if (firstChatRef.current) {
+      firstChatRef.current = false;
+      if (room.messages.length) {
+        for (const message of room.messages) seenChatRef.current.add(message.id);
+        setChatLog(
+          room.messages.map((message) => ({
+            key: logKeyRef.current++,
+            who: message.name,
+            text: message.text,
+          })),
+        );
       }
-      if (active) timer = setTimeout(tick, 380);
-    };
+      return;
+    }
 
-    void tick();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
+    for (const message of room.messages) {
+      if (seenChatRef.current.has(message.id)) continue;
+      seenChatRef.current.add(message.id);
+      appendChat(message.name, message.text);
+      if (message.playerId !== myId) pushBubble(message.playerId, message.text);
+    }
+  }, [appendChat, myId, pushBubble, room.messages]);
+
+  // limpa balões antigos
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setBubbles((list) => list.filter((bubble) => Date.now() - bubble.at < BUBBLE_MS));
+    }, 4000);
+    return () => clearInterval(interval);
   }, []);
 
-  // atalhos de teclado
+  // atalhos
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
@@ -513,10 +579,11 @@ export default function Game({ me }: { me: Me }) {
         event.preventDefault();
         chatInputRef.current?.focus();
       }
-      if (event.key === " " && biteRef.current) {
+      if (event.key === " " && phaseRef.current === "bite") {
         event.preventDefault();
         void catchFish();
       }
+      if (event.key === "Escape") setModal("none");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -535,220 +602,219 @@ export default function Game({ me }: { me: Me }) {
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatLog]);
 
-  const furnitureNodes = useMemo(
-    () =>
-      FURNITURE.map((item) => ({
-        depth: item.x + item.y,
-        node: <FurnitureItem key={`${item.type}-${item.x}-${item.y}`} {...item} />,
-      })),
-    [],
+  // começa em 0 dos dois lados (SSR e cliente) para não divergir na hidratação
+  const now = timeRef.current;
+  const online = Math.max(1, Object.keys(room.players).length);
+
+  const activeBubbles = useCallback(
+    (playerId: string) =>
+      bubbles
+        .filter((bubble) => bubble.playerId === playerId && Date.now() - bubble.at < BUBBLE_MS)
+        .slice(-2)
+        .map((bubble) => ({ key: bubble.key, text: bubble.text })),
+    [bubbles],
   );
 
-  // monta os atores do frame
-  const nowPerf = performance.now();
-  const nowDate = Date.now();
-  const actors: ActorView[] = [];
+  const localRoute = routeRef.current;
+  const localPos = localRoute
+    ? walkPosition(localRoute.path, now - localRoute.startedAt)
+    : { x: tileRef.current.x, y: tileRef.current.y, walking: false };
+  const localPoint = project(localPos.x, localPos.y);
 
-  const ownRoute = routeRef.current;
-  const ownPos = ownRoute
-    ? walkPosition(ownRoute.path, nowPerf - ownRoute.startedAt)
-    : { x: posRef.current.x, y: posRef.current.y, walking: false, flip: false };
-  const ownPoint = project(ownPos.x, ownPos.y);
-  const ownBubble = myBubbleRef.current;
-  const ownBubbleAge = ownBubble ? nowDate - ownBubble.at : Infinity;
+  const actors: RoomActor[] = [
+    {
+      id: myId,
+      name: me.username,
+      figure,
+      tile: tileRef.current,
+      sx: localPoint.sx,
+      sy: localPoint.sy,
+      depth: localPos.x + localPos.y + 0.06,
+      dir: dirRef.current,
+      action: localRoute ? "wlk" : actionRef.current,
+      afk,
+      isMe: true,
+      bubbles: activeBubbles(myId),
+    },
+  ];
 
-  actors.push({
-    id: me.id,
-    username: me.username,
-    look: me.look,
-    sx: ownPoint.sx,
-    sy: ownPoint.sy,
-    depth: ownPos.x + ownPos.y,
-    walking: ownPos.walking,
-    flip: ownPos.flip,
-    phase: (nowPerf % 520) / 520,
-    state: stateRef.current,
-    bubble:
-      ownBubble && ownBubbleAge < BUBBLE_MS
-        ? { text: ownBubble.text, alpha: ownBubbleAge > BUBBLE_MS - 1000 ? (BUBBLE_MS - ownBubbleAge) / 1000 : 1 }
-        : null,
-    isMe: true,
-    water:
-      stateRef.current === "fish"
-        ? (() => {
-            const water = waterNear({ x: Math.round(ownPos.x), y: Math.round(ownPos.y) }, 4);
-            return water ? project(water.x, water.y) : null;
-          })()
-        : null,
-  });
-
-  for (const peer of peers) {
-    const age = peer.pathAgeMs + (nowDate - peer.receivedAt);
-    const position =
-      peer.path.length > 0
-        ? walkPosition(peer.path, age)
-        : { x: peer.x, y: peer.y, walking: false, flip: false };
+  for (const [id, motion] of peersRef.current) {
+    const position = motion.path.length
+      ? walkPosition(motion.path, now - motion.startedAt)
+      : { x: motion.tile.x, y: motion.tile.y, walking: false };
     const point = project(position.x, position.y);
-    const chatAge = peer.chatAgeMs === null ? Infinity : peer.chatAgeMs + (nowDate - peer.receivedAt);
     actors.push({
-      id: peer.id,
-      username: peer.username,
-      look: peer.look,
+      id,
+      name: motion.name,
+      figure: motion.figure,
+      tile: motion.tile,
       sx: point.sx,
       sy: point.sy,
       depth: position.x + position.y,
-      walking: position.walking,
-      flip: position.flip,
-      phase: (nowPerf % 520) / 520,
-      state: peer.state,
-      bubble:
-        peer.chat && chatAge < BUBBLE_MS
-          ? { text: peer.chat, alpha: chatAge > BUBBLE_MS - 1000 ? (BUBBLE_MS - chatAge) / 1000 : 1 }
-          : null,
+      dir: motion.dir,
+      action: motion.path.length ? "wlk" : actionToAvatar(motion.action),
+      afk: motion.action === "afk",
       isMe: false,
-      water:
-        peer.state === "fish"
-          ? (() => {
-              const water = waterNear({ x: Math.round(position.x), y: Math.round(position.y) }, 4);
-              return water ? project(water.x, water.y) : null;
-            })()
-          : null,
+      bubbles: activeBubbles(id),
     });
   }
 
   return (
-    <div className="game">
-      <header className="topbar">
-        <div className="brand">FISHY</div>
-        <div className="crumb">
-          <span className="dot" />
-          Lago dos Pinheiros · {peers.length + 1} online
+    <div className="hb-game">
+      <header className="hb-topbar">
+        <div className="hb-brand">
+          <span aria-hidden>🐟</span> FISHY
         </div>
-        <div className="topbar-spacer" />
-        <div className="me-chip">
-          <div className="head-figure">
-            <AvatarHead look={me.look} />
-          </div>
-          <div>
-            <div className="name">{me.username}</div>
-            <div className="fish">
-              <span aria-hidden>🐟</span> {myFish} {myFish === 1 ? "peixe" : "peixes"}
-            </div>
-          </div>
+        <div className="hb-room-title">
+          <strong>Lago dos Pinheiros</strong>
+          <em>pescaria · {online} no lago</em>
         </div>
-        <button type="button" className="btn btn-small" onClick={logout}>
+        <div className="hb-topbar-spacer" />
+        <div className="hb-coins" title="Moedas">
+          🪙 {coins}
+        </div>
+        <div className="hb-user">
+          <span className="hb-user-head">
+            <HabboAvatar figure={figure} headOnly />
+          </span>
+          <span className="hb-user-text">
+            <strong>{me.username}</strong>
+            <em>🐟 {fishCount}</em>
+          </span>
+        </div>
+        <button type="button" className="hb-btn hb-btn-ghost" onClick={logout}>
           Sair
         </button>
       </header>
 
-      <main className="game-main">
-        <section className="stage">
-          <div className="stage-inner">
-            <RoomStatic onTileClick={handleTileClick} />
-            <Entities actors={actors} furniture={furnitureNodes} />
-          </div>
+      {room.status === "offline" ? (
+        <div className="hb-offline">
+          Multiplayer offline: configure as 7 variáveis <code>FIREBASE_*</code> na Vercel para ver outros jogadores.
+          A pesca e o progresso continuam salvos no Neon.
+        </div>
+      ) : null}
 
-          <div className="room-badge">
-            <span className="room-badge-ico" aria-hidden>
-              <svg viewBox="0 0 16 16" width="16" height="16">
-                <path d="M8 1 L15 7 L13 7 L13 14 L10 14 L10 9 L6 9 L6 14 L3 14 L3 7 L1 7 Z" fill="#ffd479" stroke="#3a2410" strokeWidth="1" />
-              </svg>
-            </span>
-            <span className="room-badge-text">
-              <strong>Lago dos Pinheiros</strong>
-              <em>Sala pública · pescaria</em>
-            </span>
-          </div>
+      <main className="hb-main">
+        <section className="hb-room-wrap">
+          <IsoRoom actors={actors} onTileClick={handleTileClick} time={now} />
+
+          <div className={phase === "bite" ? "hb-hint is-bite" : "hb-hint"}>{hint}</div>
+
+          {phase === "bite" ? (
+            <button type="button" className="hb-bite" onClick={() => void catchFish()}>
+              PUXE!
+            </button>
+          ) : null}
 
           {toast ? (
-            <div className="toast" key={toast.id}>
+            <div className="hb-toast" key={toast.id}>
               {toast.text}
             </div>
           ) : null}
-
-          <div className={bite ? "hint-bar bite" : "hint-bar"}>
-            {bite ? "PUXE! Clique na tela agora!" : hint}
-          </div>
-
-          {connecting ? <div className="connecting">Entrando no lago...</div> : null}
         </section>
 
-        <aside className="side">
-          <div className="window players">
-            <div className="window-head">
+        <aside className="hb-side">
+          <div className="hb-panel">
+            <header className="hb-panel-head">
               <span>No lago</span>
-              <span className="count">{peers.length + 1}</span>
-            </div>
-            <ul className="player-list scroll-thin">
-              <li className="player-row">
-                <span className="avatar-mini">
-                  <AvatarHead look={me.look} />
+              <b>{online}</b>
+            </header>
+            <ul className="hb-player-list">
+              <li>
+                <span className="hb-player-head">
+                  <HabboAvatar figure={figure} headOnly />
                 </span>
-                <span className="pname">{me.username}</span>
-                <span className="you">você</span>
-                <span className="pfish">🐟 {myFish}</span>
+                <span className="hb-player-name">
+                  {me.username} <i>você</i>
+                </span>
+                <span className="hb-player-fish">🐟 {fishCount}</span>
               </li>
-              {peers.map((peer) => (
-                <li className="player-row" key={peer.id}>
-                  <span className="avatar-mini">
-                    <AvatarHead look={peer.look} />
+              {Array.from(peersRef.current.entries()).map(([id, motion]) => (
+                <li key={id}>
+                  <span className="hb-player-head">
+                    <HabboAvatar figure={motion.figure} headOnly />
                   </span>
-                  <span className="pname">{peer.username}</span>
-                  <span className="pfish">🐟 {peer.fishCaught}</span>
+                  <span className="hb-player-name">{motion.name || "anônimo"}</span>
+                  {motion.action === "afk" ? <span className="hb-badge">AFK</span> : null}
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="window chat">
-            <div className="window-head">
+          <div className="hb-panel hb-chat-panel">
+            <header className="hb-panel-head">
               <span>Chat do lago</span>
-              <span className="count">ao vivo</span>
-            </div>
-            <div className="chat-log scroll-thin" ref={chatLogRef}>
-              {chatLog.map((entry) => (
-                <p key={entry.key} className={entry.system ? "chat-line system" : "chat-line"}>
-                  {entry.system ? (
-                    entry.text
-                  ) : (
-                    <>
-                      <span className="who">{entry.who}</span>
-                      {entry.text}
-                    </>
-                  )}
-                </p>
-              ))}
+              <b>ao vivo</b>
+            </header>
+            <div className="hb-chat-log" ref={chatLogRef}>
+              {chatLog.length === 0 ? (
+                <p className="hb-chat-empty">Diga oi para quem está pescando.</p>
+              ) : (
+                chatLog.map((entry) => (
+                  <p key={entry.key} className={entry.system ? "hb-chat-line is-system" : "hb-chat-line"}>
+                    {entry.system ? entry.text : <><b>{entry.who}</b> {entry.text}</>}
+                  </p>
+                ))
+              )}
             </div>
           </div>
         </aside>
       </main>
 
-      <footer className="toolbar">
-        <form className="chat-input" onSubmit={sendChat}>
+      <footer className="hb-bar">
+        <form className="hb-chat-form" onSubmit={sendChat}>
           <input
             ref={chatInputRef}
-            className="field"
+            className="hb-chat-input"
             value={chatText}
             onChange={(event) => setChatText(event.target.value)}
-            placeholder="Diga algo no lago..."
-            maxLength={70}
+            maxLength={140}
+            placeholder="Fale no lago…"
             aria-label="Mensagem do chat"
           />
-          <button type="submit" className="btn btn-primary btn-small">
-            Enviar
+          <button type="submit" className="hb-btn hb-btn-primary">
+            Falar
           </button>
         </form>
-        <button type="button" className="btn btn-primary" onClick={() => chatInputRef.current?.focus()}>
-          Falar
-        </button>
-        <button type="button" className={afk ? "btn btn-primary" : "btn"} onClick={toggleAfk}>
-          {afk ? "AFK on" : "AFK off"}
-        </button>
-        <button type="button" className="btn btn-blue" onClick={fishButton}>
-          {bite ? "Puxar!" : fishing ? "Recolher" : "Pescar"}
-        </button>
-        <span className="toolbar-tip">enter fala · clique na água pesca</span>
+
+        <div className="hb-tools">
+          <button type="button" className="hb-tool" onClick={() => setModal("wardrobe")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bobba/ui/avatar_editor/ae_tabs_head.png" alt="" />
+            <span>Visual</span>
+          </button>
+          <button type="button" className="hb-tool" onClick={() => setModal("backpack")}>
+            <span className="hb-tool-emoji" aria-hidden>
+              🎒
+            </span>
+            <span>Mochila</span>
+          </button>
+          <button type="button" className={afk ? "hb-tool is-on" : "hb-tool"} onClick={toggleAfk}>
+            <span className="hb-tool-emoji" aria-hidden>
+              💤
+            </span>
+            <span>AFK</span>
+          </button>
+          <button
+            type="button"
+            className={phase === "bite" ? "hb-tool hb-tool-fish is-bite" : "hb-tool hb-tool-fish"}
+            onClick={fishButton}
+          >
+            <span className="hb-tool-emoji" aria-hidden>
+              🎣
+            </span>
+            <span>{phase === "bite" ? "Puxar!" : phase === "waiting" ? "Recolher" : "Pescar"}</span>
+          </button>
+        </div>
       </footer>
+
+      {modal === "wardrobe" ? (
+        <Wardrobe figure={figure} onClose={() => setModal("none")} onSaved={saveFigure} />
+      ) : null}
+
+      {modal === "backpack" ? (
+        <Backpack coins={coins} fish={backpack} caught={fishCount} onClose={() => setModal("none")} />
+      ) : null}
     </div>
   );
 }

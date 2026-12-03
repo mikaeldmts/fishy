@@ -1,44 +1,26 @@
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { isWater, rollFish } from "@/lib/room";
+import { processAfkSafe } from "@/lib/afk";
+import { inRoom, isFishingSpot, rollFish } from "@/lib/room";
 
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+type Body = { x?: unknown; y?: unknown };
+
+export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  const rows = await db()`
-    select x, y, state, last_seen
-    from room_players
-    where user_id = ${user.id}
-    limit 1
-  `;
-  const row = rows[0] as { x: number; y: number; state: string; last_seen: string } | undefined;
+  const body = (await request.json().catch(() => null)) as Body | null;
+  const x = Number(body?.x);
+  const y = Number(body?.y);
 
-  if (!row) {
-    return Response.json({ error: "Entre no lago primeiro." }, { status: 409 });
+  if (!inRoom(x, y)) {
+    return Response.json({ error: "Posição inválida." }, { status: 400 });
   }
-  if (row.state !== "fish") {
-    return Response.json({ error: "Jogue a linha antes de puxar." }, { status: 409 });
-  }
-
-  let nearWater = false;
-  for (let dx = -2; dx <= 2 && !nearWater; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
-      if (isWater(row.x + dx, row.y + dy)) {
-        nearWater = true;
-        break;
-      }
-    }
-  }
-  if (!nearWater) {
+  if (!isFishingSpot(x, y)) {
     return Response.json({ error: "Fique na margem para pescar." }, { status: 400 });
   }
-
-  await db()`
-    update room_players set state = 'idle', fish_at = null where user_id = ${user.id}
-  `;
 
   const fish = rollFish();
 
@@ -46,19 +28,32 @@ export async function POST() {
     update users
     set
       fish_caught = fish_caught + 1,
+      coins = coins + ${fish.coins},
       best_fish = case
         when ${fish.size} > coalesce(nullif(split_part(best_fish, '|', 2), '')::int, 0)
           then ${`${fish.name}|${fish.size}`}
         else best_fish
       end
     where id = ${user.id}
-    returning fish_caught as "fishCaught"
+    returning fish_caught as "fishCaught", coins
   `;
+
+  const row = updated[0] as { fishCaught: number; coins: number } | undefined;
+
+  await db()`
+    insert into fish_inventory (user_id, fish_name, size, color, coins)
+    values (${user.id}, ${fish.name}, ${fish.size}, ${fish.color}, ${fish.coins})
+  `;
+
+  void processAfkSafe();
 
   return Response.json({
     fish: fish.name,
     size: fish.size,
     color: fish.color,
-    fishCaught: (updated[0] as { fishCaught: number } | undefined)?.fishCaught ?? user.fishCaught + 1,
+    rare: fish.rare,
+    earned: fish.coins,
+    coins: Number(row?.coins) || user.coins + fish.coins,
+    fishCaught: Number(row?.fishCaught) || user.fishCaught + 1,
   });
 }

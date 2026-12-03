@@ -4,6 +4,7 @@ import { rollFish, spawnTile } from "./room";
 const AFK_INTERVAL_MS = 12000;
 const MAX_CATCHES_PER_RUN = 50;
 
+/** Concede as capturas acumuladas por quem está com a pesca AFK ligada. */
 export async function processAfk(): Promise<void> {
   const afkUsers = (await db()`
     select id, afk_last_catch from users where afk_fishing = true
@@ -51,11 +52,15 @@ export async function processAfk(): Promise<void> {
 
     let bestSize = 0;
     let bestName: string | null = null;
+    let bestColor = "#8f9aa5";
+    let coins = 0;
     for (let i = 0; i < catches; i++) {
       const fish = rollFish();
+      coins += fish.coins;
       if (fish.size > bestSize) {
         bestSize = fish.size;
         bestName = fish.name;
+        bestColor = fish.color;
       }
     }
 
@@ -64,6 +69,7 @@ export async function processAfk(): Promise<void> {
       update users
       set
         fish_caught = fish_caught + ${catches},
+        coins = coins + ${coins},
         best_fish = case
           when ${bestSize} > coalesce(nullif(split_part(best_fish, '|', 2), '')::int, 0)
             then ${`${bestName}|${bestSize}`}
@@ -72,5 +78,21 @@ export async function processAfk(): Promise<void> {
         afk_last_catch = ${newLast}::timestamptz
       where id = ${user.id}
     `;
+
+    if (bestName) {
+      await db()`
+        insert into fish_inventory (user_id, fish_name, size, color, coins)
+        values (${user.id}, ${bestName}, ${bestSize}, ${bestColor}, ${coins})
+      `;
+    }
+  }
+}
+
+/** Roda o acumulado de AFK sem derrubar a rota que chamou. */
+export async function processAfkSafe(): Promise<void> {
+  try {
+    await processAfk();
+  } catch (error) {
+    console.error("processAfk failed", error instanceof Error ? error.message : error);
   }
 }

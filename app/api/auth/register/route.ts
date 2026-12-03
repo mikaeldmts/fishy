@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
-import { lookFromUsername } from "@/lib/avatar";
+import { figureFromUsername } from "@/lib/habbo/figure";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +27,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "Senha muito longa." }, { status: 400 });
   }
 
-  const look = lookFromUsername(username);
+  const figure = figureFromUsername(username);
 
   try {
     const rows = await db()`
-      insert into users (username, username_lower, password_hash, look)
-      values (${username}, ${username.toLowerCase()}, ${hashPassword(password)}, ${JSON.stringify(look)}::jsonb)
+      insert into users (username, username_lower, password_hash, figure)
+      values (${username}, ${username.toLowerCase()}, ${hashPassword(password)}, ${figure})
       returning id
     `;
     const id = (rows[0] as { id: number }).id;

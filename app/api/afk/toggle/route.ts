@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { processAfkSafe } from "@/lib/afk";
 import { spawnTile } from "@/lib/room";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   } else {
     await db()`update room_players set state = 'idle' where user_id = ${user.id}`;
   }
+
+  await processAfkSafe();
 
   return Response.json({ afk: enabled });
 }

@@ -1,12 +1,17 @@
 import { redirect } from "next/navigation";
 import Game from "@/components/game/Game";
-import { getCurrentUser } from "@/lib/auth";
+import { processAfkSafe } from "@/lib/afk";
+import { getCurrentUser, getInventory } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function LakePage() {
+  await processAfkSafe();
+
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  return <Game me={user} />;
+  const inventory = await getInventory(user.id).catch(() => []);
+
+  return <Game me={user} backpack={inventory} />;
 }

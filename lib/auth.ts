@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
-import { normalizeLook, type Look } from "./avatar";
+import { DEFAULT_FIGURE, normalizeFigure } from "./habbo/figure";
 
 export const SESSION_COOKIE = "fishy_session";
 const SESSION_DAYS = 30;
@@ -56,7 +56,8 @@ export async function destroySession(): Promise<void> {
 export type SessionUser = {
   id: number;
   username: string;
-  look: Look;
+  figure: string;
+  coins: number;
   fishCaught: number;
   bestFish: string | null;
   afkFishing: boolean;
@@ -68,7 +69,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (!token) return null;
 
   const rows = await db()`
-    select u.id, u.username, u.look, u.fish_caught, u.best_fish, u.afk_fishing
+    select u.id, u.username, u.figure, u.coins, u.fish_caught, u.best_fish, u.afk_fishing
     from sessions s
     join users u on u.id = s.user_id
     where s.token_hash = ${tokenHash(token)} and s.expires_at > now()
@@ -76,16 +77,51 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   `;
 
   const row = rows[0] as
-    | { id: number; username: string; look: Look; fish_caught: number; best_fish: string | null; afk_fishing: boolean }
+    | {
+        id: number;
+        username: string;
+        figure: string | null;
+        coins: number | null;
+        fish_caught: number;
+        best_fish: string | null;
+        afk_fishing: boolean;
+      }
     | undefined;
   if (!row) return null;
 
   return {
     id: row.id,
     username: row.username,
-    look: normalizeLook(row.look),
+    figure: normalizeFigure(row.figure ?? DEFAULT_FIGURE),
+    coins: Number(row.coins) || 0,
     fishCaught: row.fish_caught,
     bestFish: row.best_fish,
     afkFishing: row.afk_fishing,
   };
+}
+
+export type CatchRow = {
+  id: number;
+  fishName: string;
+  size: number;
+  color: string;
+  caughtAt: string;
+};
+
+export async function getInventory(userId: number, limit = 40): Promise<CatchRow[]> {
+  const rows = (await db()`
+    select id, fish_name, size, color, caught_at
+    from fish_inventory
+    where user_id = ${userId}
+    order by caught_at desc, id desc
+    limit ${limit}
+  `) as Array<{ id: number; fish_name: string; size: number; color: string; caught_at: string }>;
+
+  return rows.map((row) => ({
+    id: row.id,
+    fishName: row.fish_name,
+    size: Number(row.size) || 0,
+    color: row.color,
+    caughtAt: typeof row.caught_at === "string" ? row.caught_at : new Date(row.caught_at).toISOString(),
+  }));
 }

@@ -10,10 +10,12 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:setup": "node scripts/db-setup.mjs"
+    "db:setup": "node scripts/db-setup.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
+    "firebase": "^13.4.0",
     "next": "^15.2.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

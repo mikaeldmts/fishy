@@ -1,6 +1,8 @@
 // Recria o schema do jogo no Neon, apagando as tabelas do projeto antigo.
 import { neon } from "@neondatabase/serverless";
 
+const DEFAULT_FIGURE = "hd-180-1.hr-800-2.ch-255-66.lg-280-110.sh-305-62.fa-1201-1";
+
 let url = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || "").trim();
 for (const key of ["DATABASE_URL=", "DATABASE_URL_UNPOOLED="]) {
   if (url.startsWith(key)) url = url.slice(key.length);
@@ -30,7 +32,8 @@ await sql`
     username varchar(20) not null,
     username_lower varchar(20) not null unique,
     password_hash text not null,
-    look jsonb not null default '{}'::jsonb,
+    figure text not null default '${DEFAULT_FIGURE}',
+    coins integer not null default 0,
     fish_caught integer not null default 0,
     best_fish text,
     afk_fishing boolean not null default false,
@@ -65,6 +68,19 @@ await sql`
   )
 `;
 await sql`create index room_players_seen_idx on room_players(last_seen)`;
+
+await sql`
+  create table fish_inventory (
+    id serial primary key,
+    user_id integer not null references users(id) on delete cascade,
+    fish_name text not null,
+    size integer not null,
+    color text not null,
+    coins integer not null default 0,
+    caught_at timestamptz not null default now()
+  )
+`;
+await sql`create index fish_inventory_user_idx on fish_inventory(user_id, caught_at desc)`;
 
 const after = await sql`
   select tablename from pg_tables where schemaname = 'public' order by tablename
