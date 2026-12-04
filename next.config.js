@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  allowedDevOrigins: ["*.vercel.run", "*.p1.mlaiworld.com"],
+  allowedDevOrigins: ["*.vercel.run", "*.p1.mlaiworld.com", "127.0.0.1", "localhost"],
   reactStrictMode: true,
   // As 7 variáveis do Firebase Realtime Database cadastradas na Vercel.
   // São expostas ao cliente pelo bloco env (sem prefixo NEXT_PUBLIC_).
