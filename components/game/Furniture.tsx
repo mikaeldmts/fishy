@@ -134,7 +134,7 @@ export function FurnitureItem({ type, x, y }: FurnitureSpec) {
       {type === "plant" && (
         <g>
           <ellipse cx="0" cy="1" rx="16" ry="6" fill="#0a1a29" opacity="0.22" />
-          <g fill="#2f7a44">
+          <g className="hb-sway" fill="#2f7a44">
             <ellipse cx="-8" cy="-30" rx="6" ry="14" transform="rotate(-24 -8 -30)" />
             <ellipse cx="8" cy="-30" rx="6" ry="14" transform="rotate(24 8 -30)" />
             <ellipse cx="0" cy="-36" rx="6" ry="16" />
@@ -200,7 +200,7 @@ export function FurnitureItem({ type, x, y }: FurnitureSpec) {
 
       {type === "reeds" && (
         <g>
-          <g stroke="#2f5a3a" strokeWidth="3">
+          <g className="hb-sway" stroke="#2f5a3a" strokeWidth="3">
             <path d="M-14,4 L-16,-26" />
             <path d="M-4,4 L-3,-34" />
             <path d="M6,4 L9,-24" />

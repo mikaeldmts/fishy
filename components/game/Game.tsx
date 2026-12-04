@@ -615,12 +615,24 @@ export default function Game({
   );
 
   // loop de animação (posições + frames dos avatares)
+  // Enquanto alguém anda, interpola em ~30 fps para o passo ficar macio;
+  // parado, cai para ~8 fps e economiza CPU/bateria.
   useEffect(() => {
     let raf = 0;
     let last = 0;
     const loop = (time: number) => {
       raf = requestAnimationFrame(loop);
-      if (time - last < 50) return;
+
+      let moving = routeRef.current !== null;
+      if (!moving) {
+        for (const motion of peersRef.current.values()) {
+          if (motion.path.length) {
+            moving = true;
+            break;
+          }
+        }
+      }
+      if (time - last < (moving ? 33 : 120)) return;
       last = time;
       timeRef.current = time;
 
@@ -901,10 +913,10 @@ export default function Game({
         <div className="hb-topbar-spacer" />
 
         <div className="hb-wallet">
-          <span className="hb-coin" title="Conchas">
+          <span className="hb-coin" key={`coins-${player.coins}`} title="Conchas">
             <i aria-hidden>🐚</i> {player.coins}
           </span>
-          <span className="hb-coin is-pearl" title="Pérolas">
+          <span className="hb-coin is-pearl" key={`pearls-${player.pearls}`} title="Pérolas">
             <i aria-hidden>◍</i> {player.pearls}
           </span>
         </div>
