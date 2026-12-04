@@ -164,7 +164,7 @@ function SceneSpot({
 
 function CrateProp() {
   return (
-    <svg viewBox="0 0 24 26" width="34" height="37" shapeRendering="crispEdges">
+    <svg viewBox="0 0 24 26" width="46" height="50" shapeRendering="crispEdges">
       <ellipse cx="12" cy="24" rx="10" ry="2.4" fill="#04121c" opacity="0.26" />
       <path d="M9 13 L11 6 L16 6 L14 13 Z" fill="#8fd0e6" stroke="#22414f" strokeWidth="1" />
       <path d="M9 13 L6 9 L7.4 13 Z" fill="#6fb8d4" stroke="#22414f" strokeWidth="1" />
@@ -180,7 +180,7 @@ function CrateProp() {
 
 function MarketProp() {
   return (
-    <svg viewBox="0 0 30 30" width="40" height="40" shapeRendering="crispEdges">
+    <svg viewBox="0 0 30 30" width="52" height="52" shapeRendering="crispEdges">
       <ellipse cx="15" cy="28" rx="13" ry="2.4" fill="#04121c" opacity="0.26" />
       <rect x="4" y="4" width="2" height="10" fill="#7a4c25" />
       <rect x="24" y="4" width="2" height="10" fill="#7a4c25" />
@@ -201,7 +201,7 @@ function MarketProp() {
 
 function WardrobeProp() {
   return (
-    <svg viewBox="0 0 22 28" width="32" height="41" shapeRendering="crispEdges">
+    <svg viewBox="0 0 22 28" width="44" height="56" shapeRendering="crispEdges">
       <ellipse cx="11" cy="26" rx="9" ry="2" fill="#04121c" opacity="0.26" />
       <rect x="3" y="5" width="16" height="21" fill="#c08b51" stroke="#3b2412" strokeWidth="1.3" />
       <rect x="4" y="6" width="6.6" height="19" fill="#d9a468" />
@@ -1085,7 +1085,7 @@ export default function Game({
                   aria-label="Falar com o Velho Pescador"
                 >
                   <span className="hb-npc-body" aria-hidden>
-                    <svg viewBox="0 0 20 26" width="40" height="52" shapeRendering="crispEdges">
+                    <svg viewBox="0 0 20 26" width="58" height="76" shapeRendering="crispEdges">
                       {/* vara de pesca e linha */}
                       <rect x="17.2" y="1" width="1.2" height="19" fill="#a9743f" />
                       <path d="M18.4 1.6 q3.4 4 1.4 8.4" stroke="#d8d2c4" strokeWidth="0.6" fill="none" />
