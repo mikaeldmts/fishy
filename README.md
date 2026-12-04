@@ -1,4 +1,4 @@
-# 🎣 Fishy — pescaria no lago
+# 🎣 Fish — pescaria no lago
 
 Jogo de pesca multiplayer em tempo real, no estilo pixel/isométrico do Habbo.
 Você cria uma conta (sem confirmação de e-mail), cai na margem do lago e pesca junto com
