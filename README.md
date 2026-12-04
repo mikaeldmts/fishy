@@ -1,100 +1,121 @@
-# 🎣 Fishy — pescaria no lago
+<h1 align="center">Sunflower Land</h1>
+<p align="center">
+<a href="https://github.com/sunflower-land/sunflower-land/actions/workflows/ci.yml/"><img src="https://github.com/sunflower-land/sunflower-land/actions/workflows/ci.yml/badge.svg" alt="CI Build Status" /></a>
+<a href="https://github.com/sunflower-land/sunflower-land/actions/workflows/translate.yml/"><img src="https://github.com/sunflower-land/sunflower-land/actions/workflows/translate.yml/badge.svg" alt="Translate" /></a>
+<a href="https://github.com/sunflower-land/sunflower-land/actions/workflows/testnet.yml"><img src="https://github.com/sunflower-land/sunflower-land/actions/workflows/testnet.yml/badge.svg" alt="Testnet deploy" /></a>
+<a href="https://github.com/sunflower-land/sunflower-land/actions/workflows/mainnet.yml"> <img src="https://github.com/sunflower-land/sunflower-land/actions/workflows/mainnet.yml/badge.svg" alt="Mainnet deploy" /></a>
+<a href="https://x.com/0xSunflowerLand"><img src="https://img.shields.io/twitter/follow/0xSunflowerLand?style=social" height="100%" alt="Twitter Follow: 0xSunflowerLand" /></a>
+<a href="https://www.youtube.com/channel/UCA08g3x6EGPPZE_4093q3PQ?sub_confirmation=1"><img src="https://img.shields.io/youtube/channel/subscribers/UCA08g3x6EGPPZE_4093q3PQ?style=social&label=Sunflower%20Land" alt="Youtube Subscribe: Sunflower Land" /></a>
+<a href="https://discord.gg/sunflowerland"><img src="https://img.shields.io/discord/880987707214544966?label=Sunflower%20Land&logo=Discord&style=social" alt="Discord: Sunflower Land" /></a>
+</p>
 
-Jogo de pesca multiplayer em tempo real, no estilo pixel/isométrico do Habbo.
-Você cria uma conta (sem confirmação de e-mail), cai na margem do lago e pesca junto com
-todo mundo que estiver online — todo mundo entra na mesma sala automaticamente.
+![banner_2400_800-export](https://github.com/user-attachments/assets/4d08da2c-a5a5-4131-acbb-b9b41132f6df)
 
-## O que já funciona
+The goal of this project is to create a decentralized and community-driven MetaVerse style game.
 
-- **Login e cadastro** simples (nick + senha). Sessão em cookie `httpOnly`, senha com `scrypt`.
-- **Sala única "Lago dos Pinheiros"**: piso isométrico, paredes de madeira, janela, rede,
-  troféu, móveis e água com margem de areia.
-- **Avatar gerado pelo nick** (pele, cabelo, roupa, calça, sapato e estilo), desenhado pixel a pixel.
-- **Multiplayer em tempo real**: presença, caminhada, chat com balão e status de pesca de todos os jogadores.
-- **Pescar**: clique na água (ou no botão PESCAR), espere o bote, clique quando aparecer
-  "PUXE!" para fisgar. O peixe é sorteado no servidor (raridade e tamanho) e o total fica salvo na conta.
-- **Chat**: Enter fala, balão aparece sobre o avatar e a conversa entra no log da sala.
+This repo includes the front-end game in which users can play and interact with the game on the Polygon Network and offchain data.
 
-## Stack
+Looking to help out? Read our [contributing docs](https://github.com/sunflower-land/sunflower-land/blob/main/docs/CODE_CONTRIBUTING.md)
 
-- Next.js 15 (App Router) + React 19 + TypeScript
-- Neon (Postgres serverless) via `@neondatabase/serverless` (HTTP, sem pool de conexões)
-- CSS puro + SVG (sem engine de jogo): sala isométrica e sprites desenhados em SVG
-- Deploy: Vercel
+By contributing you agree to our [terms and services](https://docs.sunflower-land.com/support/terms-of-service)
 
-## Como o tempo real funciona
+# Website | Official Links
 
-Presença, posição, ação e chat da sala ficam no Firebase Realtime Database
-(`rooms/lake/players`, `rooms/lake/chat`), com `onDisconnect` limpando quem fecha a aba.
-O cliente grava só o destino do clique e as trocas de ação; cada cliente calcula o caminho A*
-localmente e interpola entre tiles, então o avatar anda suave em vez de "pular".
-O histórico do chat é podado em 80 mensagens para o banco não crescer para sempre.
+### 🌻 Main Website
 
-Sem as chaves `FIREBASE_*` o jogo entra em modo solo: pesca, AFK, loja e progresso continuam
-salvos no Neon, apenas sem os outros jogadores na sala.
+[https://sunflower-land.com/](https://sunflower-land.com/)
 
-## Progressão
+### 🧑‍🌾 Start Farming | Play
 
-XP e níveis, conquistas com pérolas, missão diária do Velho Pescador, mercado com preço por
-oferta/escassez, varas e iscas, biomas (floresta, gelo, vulcânico) e pesca AFK que continua
-creditando com a aba fechada.
+[https://sunflower-land.com/play](https://sunflower-land.com/play)
 
-**Lago Coletivo:** cada captura (manual ou AFK) entra no caldeirão do evento e aparece no
-ranking de contribuidores da barra do lago. Ao somar 40 peixes o Cardume Dourado aparece e
-todo mundo passa a ganhar recompensa x2 por 2 horas.
+### 😕 Stuck somewhere ?
 
-## Rodando local
+Read the official docs/ litepaper here: [docs.sunflower-land.com](https://docs.sunflower-land.com/)
 
-```bash
-npm install
-cp .env.example .env.local   # preencha DATABASE_URL
-node --env-file=.env.local scripts/db-setup.mjs   # recria as tabelas (apaga as antigas)
-node --env-file=.env.local scripts/db-migrate.mjs # ou só aplica as migrações, sem apagar nada
-npm run dev                  # http://localhost:3000
-```
+### 👶 How to play ?
 
-Variáveis de ambiente (Vercel → Settings → Environment Variables):
+Follow the official guide here: [How to Play?](https://docs.sunflower-land.com/getting-started/how-to-start)
 
-| Variável | Para que serve |
-| --- | --- |
-| `DATABASE_URL` | conexão com o Neon |
+# 🎨 Sunnyside Assets
 
-## Estrutura
+Sunflower Land uses crops, icons and tiles from Daniel Diggle's SunnySide Asset Pack.
 
-```
-app/
-  page.tsx                  redireciona para /lake ou /login
-  login/page.tsx            tela de entrada (arte do lago em SVG) + ranking
-  lake/page.tsx             sala do jogo
-  rankings/page.tsx         rankings de conchas, coleção e sorte
-  u/[username]/page.tsx     perfil público do pescador
-  api/auth/*                cadastro, login, logout
-  api/fish/catch            sorteia a captura, credita e valida a margem
-  api/afk/*                 ligar/desligar, status e coleta do resumo AFK
-  api/market, api/shop      venda de peixes e compra de equipamento/lago
-  api/npc, api/social       missão diária, visitas, likes e presentes
-components/
-  AuthPanel.tsx             formulário de entrar/criar conta
-  LakeHero.tsx              cena pixel art do login
-  game/Game.tsx             loop de animação, pesca, chat e modais
-  game/IsoRoom.tsx          piso, água, móveis e atores da sala
-  game/Furniture.tsx        móveis isométricos
-  game/HabboAvatar.tsx      avatar a partir da figure
-  game/Shop.tsx             mercado, equipamento e upgrades do lago
-hooks/useFishingRoom.ts     presença, movimento e chat no Firebase RTDB
-lib/
-  room.ts                   mapa, projeção isométrica, caminho e peixes
-  items.ts                  catálogo, sorteio, preços e equipamentos
-  progress.ts               níveis, conquistas e missões
-  afk.ts                    crédito da pesca com a aba fechada
-  auth.ts                   sessão e senha
-  db.ts                     cliente Neon
-scripts/
-  schema.mjs                schema compartilhado (base + migrações)
-  db-setup.mjs              recria o banco do zero
-  db-migrate.mjs            aplica só as migrações aditivas
-```
+These raw assets/tiles are not in this repo. You must purchase the asset pack if you wish to extend these assets or use them elsewhere.
 
-## Próximos passos (base pronta para)
+[Download Here](https://danieldiggle.itch.io/sunnyside)
 
-Casas próprias, sons do lago, mais eventos coletivos e temporadas de ranking.
+# 👶 Getting Started
+
+You can take a look at the instructions in [CODE_CONTRIBUTING.md](https://github.com/sunflower-land/sunflower-land/blob/main/docs/CODE_CONTRIBUTING.md) to get started on open-source contribution for Sunflower Land
+
+# 🧪 Testing
+
+`yarn test`
+
+This runs a range of business logic unit tests in the repo.
+
+The plan is to use react testing library to test some of the core user interactions as well.
+
+# ⚙️ Architecture
+
+We use `xstate` to control the manage the user and session using a State Machine approach. This prevents our application from getting into invalid states and handles the use cases of switching accounts, networks, etc.
+
+The primary states include:
+
+- Connecting (connecting to MetaMask)
+- Ready (Waiting for user input - Start)
+- Signing (Sign a message to verify the account on the API)
+- Authorising (Checking if a user has an account/farm)
+- Unauthorised (when one of the above state transitions fails)
+- Authorised (Play the game!)
+
+# ⚙️ Vite
+
+The app uses vite for bundling and development purposes. You can set build specific configuration in `vite.config.ts`
+
+# 🌈 Tailwind
+
+Tailwind is our CSS tool of choice. It enables us to:
+
+- Use utility based classes
+- Consistent theming (view `tailwind.config.js`)
+- Perform CSS processing to minimize build sizes
+
+# 🏷️ ERC1155 Metadata
+
+Metadata is generated from markdown files.
+
+Prerequisites:
+
+`yarn global add ts-node`
+
+To add new item:
+
+1. Create `{SFT id}.md` file in `metadata\markdown` folder
+2. Add `{SFT id}.png(gif)` file to `public\erc1155\images` folder
+3. Run `yarn metadata`
+
+# 🗃️ Directory Organization
+
+- Assets: Images, Music, Branding and other Media
+- Components: Reusable react components
+- Lib: Utils, classes, machines and more.
+- Features: Core domain concepts that have their own use cases/boundaries.
+  Each feature (e.g. crops) has a similar nested structure of components, graphql & lib that are specific only to that feature.
+
+# 🤝 Contributing Guidelines
+
+👨‍💻 Developers - https://github.com/sunflower-land/sunflower-land/blob/main/docs/CODE_CONTRIBUTING.md
+
+🧑‍🎨 Artists - https://github.com/sunflower-land/sunflower-land/blob/main/docs/ART_CONTRIBUTING.md
+
+# ⚖️ No Licence
+
+The previous version was used unethically on other Blockchains. The team is working on deciding the licence that will best suit our community. Until then, the code falls under No Licence and cannot be reused.
+
+All media assets (images and music) are not available for use in commercial or private projects.
+
+To access the crops, resources and land tiles, please refer to the [SunnySide Asset Pack](https://danieldiggle.itch.io/sunnyside)
+
+If you wish to use Bumpkin NFTs or custom Sunflower Land collectibles in your own project please reach out to the core team on [Discord](https://discord.com/invite/sunflowerland).
