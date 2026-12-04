@@ -270,15 +270,16 @@ function Cloud({ cloud }: { cloud: CloudSpec }) {
   const x = VIEWBOX.x + cloud.x * VIEWBOX.w;
   const y = VIEWBOX.y + cloud.y * VIEWBOX.h;
   return (
-    <g
-      className="hb-cloud"
-      transform={`translate(${x} ${y}) scale(${cloud.scale})`}
-      style={{ animationDelay: `${cloud.delay}s`, animationDuration: `${96 / cloud.drift}s` }}
-    >
-      <ellipse cx={0} cy={0} rx={38} ry={13} fill="#ffffff" opacity={0.5} />
-      <ellipse cx={-16} cy={2} rx={20} ry={10} fill="#ffffff" opacity={0.42} />
-      <ellipse cx={18} cy={3} rx={24} ry={9} fill="#ffffff" opacity={0.36} />
-      <ellipse cx={2} cy={-8} rx={22} ry={12} fill="#ffffff" opacity={0.44} />
+    <g transform={`translate(${x} ${y}) scale(${cloud.scale})`}>
+      <g
+        className="hb-cloud"
+        style={{ animationDelay: `${cloud.delay}s`, animationDuration: `${96 / cloud.drift}s` }}
+      >
+        <ellipse cx={0} cy={0} rx={38} ry={13} fill="#ffffff" opacity={0.5} />
+        <ellipse cx={-16} cy={2} rx={20} ry={10} fill="#ffffff" opacity={0.42} />
+        <ellipse cx={18} cy={3} rx={24} ry={9} fill="#ffffff" opacity={0.36} />
+        <ellipse cx={2} cy={-8} rx={22} ry={12} fill="#ffffff" opacity={0.44} />
+      </g>
     </g>
   );
 }
