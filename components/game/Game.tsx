@@ -8,6 +8,7 @@ import {
   BITE_MIN_MS,
   BITE_WINDOW_MS,
   STEP_MS,
+  VIEWBOX,
   directionBetween,
   findPath,
   ghostTile,
@@ -117,6 +118,101 @@ function formatSince(iso: string | null): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
+}
+
+/** Posição (%) de um tile dentro do palco — usada pelos objetos clicáveis do cenário. */
+function sceneSpot(x: number, y: number) {
+  const point = project(x, y);
+  return {
+    left: `${((point.sx - VIEWBOX.x) / VIEWBOX.w) * 100}%`,
+    top: `${((point.sy - VIEWBOX.y) / VIEWBOX.h) * 100}%`,
+  };
+}
+
+/** Objeto do cenário que abre um painel (coleção, mercado, visual). */
+function SceneSpot({
+  label,
+  hint,
+  tone,
+  spot,
+  onClick,
+  children,
+}: {
+  label: string;
+  hint: string;
+  tone: string;
+  spot: { left: string; top: string };
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`hb-spot is-${tone}`}
+      style={spot}
+      onClick={onClick}
+      title={hint}
+      aria-label={hint}
+    >
+      <span className="hb-spot-art" aria-hidden>
+        {children}
+      </span>
+      <span className="hb-spot-tag">{label}</span>
+    </button>
+  );
+}
+
+function CrateProp() {
+  return (
+    <svg viewBox="0 0 24 26" width="34" height="37" shapeRendering="crispEdges">
+      <ellipse cx="12" cy="24" rx="10" ry="2.4" fill="#04121c" opacity="0.26" />
+      <path d="M9 13 L11 6 L16 6 L14 13 Z" fill="#8fd0e6" stroke="#22414f" strokeWidth="1" />
+      <path d="M9 13 L6 9 L7.4 13 Z" fill="#6fb8d4" stroke="#22414f" strokeWidth="1" />
+      <circle cx="12.6" cy="9" r="0.8" fill="#12303c" />
+      <rect x="2" y="12" width="20" height="12" fill="#b07a44" stroke="#3b2412" strokeWidth="1.4" />
+      <rect x="2" y="12" width="20" height="3" fill="#c99257" />
+      <rect x="3" y="16.2" width="18" height="1.3" fill="#7a4c25" />
+      <rect x="3" y="20.4" width="18" height="1.3" fill="#7a4c25" />
+      <rect x="10" y="12" width="4" height="12" fill="#9c6a37" opacity="0.6" />
+    </svg>
+  );
+}
+
+function MarketProp() {
+  return (
+    <svg viewBox="0 0 30 30" width="40" height="40" shapeRendering="crispEdges">
+      <ellipse cx="15" cy="28" rx="13" ry="2.4" fill="#04121c" opacity="0.26" />
+      <rect x="4" y="4" width="2" height="10" fill="#7a4c25" />
+      <rect x="24" y="4" width="2" height="10" fill="#7a4c25" />
+      <path d="M2 8 H28 L25 13 H5 Z" fill="#f2705f" stroke="#4d1009" strokeWidth="1.3" />
+      <path d="M8 8 h4 l-1 5 H7 Z" fill="#fff6d9" />
+      <path d="M17 8 h4 l-1 5 h-4 Z" fill="#fff6d9" />
+      <path d="M2 8 H28" stroke="#ffb4a8" strokeWidth="1.2" />
+      <rect x="4" y="13" width="2.4" height="12" fill="#8a5a2c" />
+      <rect x="23.6" y="13" width="2.4" height="12" fill="#8a5a2c" />
+      <circle cx="10.4" cy="18.6" r="2.6" fill="#ffe9a8" stroke="#8a5c00" strokeWidth="0.9" />
+      <circle cx="15" cy="19" r="2.1" fill="#ffe9a8" stroke="#8a5c00" strokeWidth="0.9" />
+      <circle cx="19.6" cy="18.6" r="2.6" fill="#ffe9a8" stroke="#8a5c00" strokeWidth="0.9" />
+      <rect x="2" y="21" width="26" height="7" fill="#c08b51" stroke="#3b2412" strokeWidth="1.3" />
+      <rect x="2" y="21" width="26" height="2" fill="#d9a468" />
+    </svg>
+  );
+}
+
+function WardrobeProp() {
+  return (
+    <svg viewBox="0 0 22 28" width="32" height="41" shapeRendering="crispEdges">
+      <ellipse cx="11" cy="26" rx="9" ry="2" fill="#04121c" opacity="0.26" />
+      <rect x="3" y="5" width="16" height="21" fill="#c08b51" stroke="#3b2412" strokeWidth="1.3" />
+      <rect x="4" y="6" width="6.6" height="19" fill="#d9a468" />
+      <rect x="11.4" y="6" width="6.6" height="19" fill="#c99257" />
+      <rect x="10.4" y="5" width="1.2" height="21" fill="#7a4c25" />
+      <circle cx="9" cy="15.4" r="0.9" fill="#3b2412" />
+      <circle cx="13" cy="15.4" r="0.9" fill="#3b2412" />
+      <path d="M4 4 Q11 -2 18 4 Z" fill="#4a7fb5" stroke="#20415f" strokeWidth="1.1" />
+      <rect x="3" y="3.4" width="16" height="1.6" fill="#6ea3cf" />
+    </svg>
+  );
 }
 
 export default function Game({
@@ -883,10 +979,6 @@ export default function Game({
     });
   }
 
-  const npcPoint = project(10, 6);
-  const npcLeft = ((npcPoint.sx - -80) / 1120) * 100;
-  const npcTop = ((npcPoint.sy - 96) / 690) * 100;
-
   const pendingDigest = digest && !digest.collected ? digest : null;
 
   return (
@@ -982,28 +1074,98 @@ export default function Game({
             biome={player.biome}
             lakeLevel={player.lakeLevel}
             houseLevel={player.houseLevel}
-          />
+            overlay={
+              <>
+                <button
+                  type="button"
+                  className="hb-npc"
+                  style={sceneSpot(10, 6)}
+                  onClick={() => setModal("fisherman")}
+                  title="Falar com o Velho Pescador"
+                  aria-label="Falar com o Velho Pescador"
+                >
+                  <span className="hb-npc-body" aria-hidden>
+                    <svg viewBox="0 0 20 26" width="40" height="52" shapeRendering="crispEdges">
+                      {/* vara de pesca e linha */}
+                      <rect x="17.2" y="1" width="1.2" height="19" fill="#a9743f" />
+                      <path d="M18.4 1.6 q3.4 4 1.4 8.4" stroke="#d8d2c4" strokeWidth="0.6" fill="none" />
+                      <circle cx="19.6" cy="10.2" r="0.9" fill="#f2705f" />
+                      {/* balde */}
+                      <path d="M0.6 21.4 h3.4 l-0.5 4 H1.1 Z" fill="#9fb4c2" stroke="#3d5460" strokeWidth="0.7" />
+                      <rect x="0.6" y="21.4" width="3.4" height="1" fill="#c9d9e2" />
+                      {/* botas, calça e camisa xadrez */}
+                      <rect x="4" y="22" width="5" height="3.4" rx="0.6" fill="#3b2a1c" />
+                      <rect x="11" y="22" width="5" height="3.4" rx="0.6" fill="#3b2a1c" />
+                      <rect x="5" y="18.6" width="10" height="4" fill="#33505c" />
+                      <rect x="9.4" y="18.6" width="1.2" height="4" fill="#28434e" />
+                      <rect x="2.6" y="14.8" width="2" height="4.2" fill="#3f6d78" />
+                      <rect x="15.4" y="14.8" width="2" height="4.2" fill="#3f6d78" />
+                      <rect x="4.4" y="14.6" width="11.2" height="5" fill="#3f6d78" />
+                      <g stroke="#2f5560" strokeWidth="0.5" opacity="0.85">
+                        <line x1="6.6" y1="14.6" x2="6.6" y2="19.6" />
+                        <line x1="9.6" y1="14.6" x2="9.6" y2="19.6" />
+                        <line x1="12.6" y1="14.6" x2="12.6" y2="19.6" />
+                        <line x1="4.4" y1="16.4" x2="15.6" y2="16.4" />
+                        <line x1="4.4" y1="18.2" x2="15.6" y2="18.2" />
+                      </g>
+                      <rect x="7.4" y="14.6" width="1.2" height="5" fill="#20343c" />
+                      <rect x="11.4" y="14.6" width="1.2" height="5" fill="#20343c" />
+                      <rect x="2.6" y="18.6" width="2" height="1.8" fill="#e6bd93" />
+                      <rect x="15.4" y="18.6" width="2" height="1.8" fill="#e6bd93" />
+                      {/* cabeça */}
+                      <rect x="4" y="9" width="1.2" height="2" fill="#d9a67c" />
+                      <rect x="14.8" y="9" width="1.2" height="2" fill="#d9a67c" />
+                      <rect x="5" y="6.8" width="10" height="6" fill="#e6bd93" />
+                      <rect x="6.6" y="8.2" width="2.2" height="1" fill="#d8d2c4" />
+                      <rect x="11.2" y="8.2" width="2.2" height="1" fill="#d8d2c4" />
+                      <rect x="7" y="9.4" width="1.6" height="1.6" fill="#2b3a44" />
+                      <rect x="11.4" y="9.4" width="1.6" height="1.6" fill="#2b3a44" />
+                      <rect x="9.2" y="9.2" width="1.8" height="2.6" fill="#d9a67c" />
+                      {/* barba e bigode */}
+                      <path d="M5 11.4 h10 v4.6 q-5 2.6 -10 0 Z" fill="#efeee6" />
+                      <path d="M5 11.4 h10 v1.5 q-5 1.5 -10 0 Z" fill="#fbfaf4" />
+                      <rect x="7.2" y="10.6" width="5.6" height="1.7" fill="#fbfaf4" />
+                      {/* chapéu de palha */}
+                      <rect x="2.6" y="5" width="14.8" height="2" fill="#e8c27a" stroke="#5b3f1c" strokeWidth="0.7" />
+                      <rect x="5" y="1.6" width="10" height="3.6" fill="#d9b268" stroke="#5b3f1c" strokeWidth="0.7" />
+                      <rect x="5" y="4" width="10" height="1.1" fill="#8a4a2b" />
+                    </svg>
+                  </span>
+                  <span className="hb-npc-tag">Velho Pescador</span>
+                </button>
 
-          <button
-            type="button"
-            className="hb-npc"
-            style={{ left: `${npcLeft}%`, top: `${npcTop}%` }}
-            onClick={() => setModal("fisherman")}
-            title="Falar com o Velho Pescador"
-          >
-            <span className="hb-npc-body" aria-hidden>
-              <svg viewBox="0 0 16 20" width="34" height="42" shapeRendering="crispEdges">
-                <rect x="5" y="1" width="7" height="3" fill="#d8d2c4" />
-                <rect x="4" y="4" width="9" height="6" fill="#e0b48a" />
-                <rect x="4" y="6" width="9" height="2" fill="#f2f0e6" />
-                <rect x="4" y="10" width="9" height="6" fill="#3f5d6b" />
-                <rect x="3" y="16" width="4" height="3" fill="#2c3d47" />
-                <rect x="10" y="16" width="4" height="3" fill="#2c3d47" />
-                <rect x="12" y="3" width="3" height="2" fill="#f2c14e" />
-              </svg>
-            </span>
-            <span className="hb-npc-tag">Velho Pescador</span>
-          </button>
+                <SceneSpot
+                  label="Coleção"
+                  hint="Abrir sua coleção de peixes"
+                  tone="crate"
+                  spot={sceneSpot(12, 9)}
+                  onClick={() => setModal("backpack")}
+                >
+                  <CrateProp />
+                </SceneSpot>
+
+                <SceneSpot
+                  label="Mercado"
+                  hint="Abrir o mercado do píer"
+                  tone="market"
+                  spot={sceneSpot(18, 7)}
+                  onClick={() => setModal("shop")}
+                >
+                  <MarketProp />
+                </SceneSpot>
+
+                <SceneSpot
+                  label="Visual"
+                  hint="Abrir o editor de visual"
+                  tone="wardrobe"
+                  spot={sceneSpot(14, 3)}
+                  onClick={() => setModal("wardrobe")}
+                >
+                  <WardrobeProp />
+                </SceneSpot>
+              </>
+            }
+          />
 
           <div className={phase === "bite" ? "hb-hint is-bite" : "hb-hint"}>{hint}</div>
 
@@ -1206,23 +1368,6 @@ export default function Game({
               🌙
             </span>
             <span>AFK</span>
-          </button>
-          <button type="button" className="hb-tool" onClick={() => setModal("backpack")}>
-            <span className="hb-tool-emoji" aria-hidden>
-              🎒
-            </span>
-            <span>Coleção</span>
-          </button>
-          <button type="button" className="hb-tool" onClick={() => setModal("shop")}>
-            <span className="hb-tool-emoji" aria-hidden>
-              🐚
-            </span>
-            <span>Mercado</span>
-          </button>
-          <button type="button" className="hb-tool" onClick={() => setModal("wardrobe")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/bobba/ui/avatar_editor/ae_tabs_head.png" alt="" />
-            <span>Visual</span>
           </button>
           <button type="button" className="hb-tool" onClick={() => setModal("achievements")}>
             <span className="hb-tool-emoji" aria-hidden>

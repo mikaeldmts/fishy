@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import {
   HALF_H,
   HALF_W,
   ROOM_H,
   ROOM_W,
   VIEWBOX,
+  VIEWBOX_RATIO,
   isWater,
   project,
   tileKind,
@@ -701,12 +702,12 @@ function RoomBase({
 
       {/* árvores no canto seco */}
       <g pointerEvents="none">
-        <Pine x={project(0, 10).sx} y={project(0, 10).sy} scale={1.2} delay={0.2} />
-        <Pine x={project(2, 12).sx} y={project(2, 12).sy} scale={0.98} delay={1.1} />
-        <Pine x={project(0, 13).sx} y={project(0, 13).sy} scale={0.86} delay={0.7} />
+        <Pine x={project(19, 1).sx} y={project(19, 1).sy} scale={1.2} delay={0.2} />
+        <Pine x={project(18, 4).sx} y={project(18, 4).sy} scale={0.98} delay={1.1} />
+        <Pine x={project(19, 7).sx} y={project(19, 7).sy} scale={0.86} delay={0.7} />
         <Pine x={project(17, 1).sx} y={project(17, 1).sy} scale={1.14} delay={0.5} />
-        <Pine x={project(15, 0).sx} y={project(15, 0).sy} scale={0.92} delay={1.4} />
-        <Pine x={project(17, 6).sx} y={project(17, 6).sy} scale={0.88} delay={0.9} />
+        <Pine x={project(18, 9).sx} y={project(18, 9).sy} scale={0.92} delay={1.4} />
+        <Pine x={project(19, 12).sx} y={project(19, 12).sy} scale={0.88} delay={0.9} />
       </g>
 
       <Cabin level={houseLevel} />
@@ -758,6 +759,7 @@ export default function IsoRoom({
   lakeLevel = 1,
   houseLevel = 1,
   showFloor = true,
+  overlay,
 }: {
   actors: RoomActor[];
   onTileClick?: (x: number, y: number) => void;
@@ -766,6 +768,7 @@ export default function IsoRoom({
   lakeLevel?: number;
   houseLevel?: number;
   showFloor?: boolean;
+  overlay?: ReactNode;
 }) {
   const biome = useMemo(() => biomeOf(biomeId), [biomeId]);
 
@@ -796,7 +799,7 @@ export default function IsoRoom({
   );
 
   return (
-    <div className="hb-stage">
+    <div className="hb-stage" style={{ aspectRatio: VIEWBOX_RATIO }}>
       <svg
         className="hb-room"
         viewBox={`${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.w} ${VIEWBOX.h}`}
@@ -812,6 +815,8 @@ export default function IsoRoom({
         />
         {items.map((item) => item.node)}
       </svg>
+
+      {overlay}
 
       <div className="hb-stage-light" aria-hidden />
       <div className="hb-stage-vignette" aria-hidden />

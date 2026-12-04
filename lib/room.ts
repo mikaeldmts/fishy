@@ -1,7 +1,7 @@
 // Motor isométrico e regras da sala do Lago (compartilhado entre servidor e cliente).
 // Geometria derivada do cliente bobba (tiles 64x32, profundidade = x + y).
 
-export const ROOM_W = 18;
+export const ROOM_W = 20;
 export const ROOM_H = 14;
 export const TILE_W = 64;
 export const TILE_H = 32;
@@ -13,7 +13,7 @@ export const STEP_MS = 240; // um tile por passo, como no Habbo
 export type TileKind = "grass" | "sand" | "pier" | "water";
 
 /** Onde a água termina em cada linha (tiles com x < edge são água). */
-const WATER_EDGE = [4, 4, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const WATER_EDGE = [5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
 
 export type Tile = { x: number; y: number };
 
@@ -29,9 +29,9 @@ function isPier(x: number, y: number): boolean {
 export const SEATS: Tile[] = [
   { x: 14, y: 4 },
   { x: 14, y: 5 },
-  { x: 14, y: 13 },
-  { x: 13, y: 12 },
-  { x: 8, y: 7 },
+  { x: 17, y: 13 },
+  { x: 17, y: 11 },
+  { x: 12, y: 7 },
 ];
 
 export const inRoom = (x: number, y: number) =>
@@ -215,7 +215,7 @@ export function spawnTile(userId: number): Tile {
     { x: 15, y: 7 },
     { x: 13, y: 9 },
     { x: 15, y: 5 },
-    { x: 12, y: 10 },
+    { x: 14, y: 10 },
     { x: 16, y: 8 },
   ];
   return spots[Math.abs(userId) % spots.length];
@@ -233,7 +233,8 @@ export const VIEWBOX = {
   x: -HALF_W - 48,
   y: TOP_PAD - 96,
   w: (ROOM_W + ROOM_H) * HALF_W + 96,
-  h: (ROOM_W + ROOM_H - 2) * HALF_H + 210,
+  // margem inferior enxuta: o lago ocupa mais altura do palco
+  h: (ROOM_W + ROOM_H - 2) * HALF_H + 132,
 };
 export const VIEWBOX_RATIO = `${VIEWBOX.w} / ${VIEWBOX.h}`;
 
