@@ -607,6 +607,18 @@ function Cabin({ level }: { level: number }) {
 /* Atores                                                              */
 /* ------------------------------------------------------------------ */
 
+/* O sprite tem 64x110 com o corpo entre y=12 (topo da cabeça) e y=104
+   (pés). Numa baldosa de 64x32 isso dava quase 3 baldosas de altura;
+   a 0.76 o boneco fica com ~2.2 baldosas, na proporção de um avatar
+   isométrico legível ao lado da casa e do mobiliário. Todos os
+   complementos (placa, sombra, mão da vara, balão) derivam daqui. */
+const AVATAR_SCALE = 0.76;
+const SPRITE_W = 64 * AVATAR_SCALE;
+const SPRITE_H = 110 * AVATAR_SCALE;
+const FEET_DROP = 104 * AVATAR_SCALE;
+const FIGURE_H = (104 - 12) * AVATAR_SCALE;
+const HAND_DROP = 58 * AVATAR_SCALE;
+
 function ActorSprite({ actor, time }: { actor: RoomActor; time: number }) {
   const frame = Math.floor(time / 130);
   const src = avatarDataUri(actor.figure, {
@@ -631,43 +643,44 @@ function ActorSprite({ actor, time }: { actor: RoomActor; time: number }) {
     }
   }
   const bobber = water ? project(water.x, water.y) : null;
-  const handX = actor.sx + (actor.dir >= 5 || actor.dir === 6 ? -12 : 12);
-  const handY = actor.sy - 62;
+  const handX = actor.sx + (actor.dir >= 5 || actor.dir === 6 ? -9 : 9);
+  const handY = actor.sy - HAND_DROP;
   const bob = Math.sin(time / 620) * 1.4;
   const walkBob = walking ? Math.abs(Math.sin((time / 240) * Math.PI)) * 2 : 0;
-  const plateWidth = Math.max(40, actor.name.length * 6.4 + 18);
+  const plateWidth = Math.max(34, actor.name.length * 5.2 + 12);
+  const plateTop = actor.sy - FIGURE_H - 17;
 
   return (
     <g opacity={actor.ghost ? 0.78 : 1}>
       {actor.isMe ? (
         <g className="hb-selection" pointerEvents="none">
-          <ellipse cx={actor.sx} cy={actor.sy + 1} rx={26} ry={12} fill="#ffd479" opacity={0.16} />
+          <ellipse cx={actor.sx} cy={actor.sy + 1} rx={20} ry={9} fill="#ffd479" opacity={0.16} />
           <path
-            d={`M${actor.sx},${actor.sy - 9} L${actor.sx + HALF_W - 8},${actor.sy} L${actor.sx},${actor.sy + 9} L${actor.sx - HALF_W + 8},${actor.sy} Z`}
+            d={`M${actor.sx},${actor.sy - 8} L${actor.sx + HALF_W - 12},${actor.sy} L${actor.sx},${actor.sy + 8} L${actor.sx - HALF_W + 12},${actor.sy} Z`}
             fill="none"
             stroke="#ffe08a"
-            strokeWidth={1.6}
+            strokeWidth={1.4}
             strokeDasharray="5 4"
             opacity={0.85}
           />
         </g>
       ) : null}
       {actor.ghost ? (
-        <ellipse cx={actor.sx} cy={actor.sy - 6} rx={24} ry={30} fill="#a5f3fc" opacity={0.12} className="hb-ghost-aura" />
+        <ellipse cx={actor.sx} cy={actor.sy - 6} rx={18} ry={24} fill="#a5f3fc" opacity={0.12} className="hb-ghost-aura" />
       ) : null}
       <ellipse
         cx={actor.sx}
         cy={actor.sy + 1}
-        rx={walking ? 15 : 17}
-        ry={walking ? 5 : 6}
+        rx={walking ? 12 : 13.5}
+        ry={walking ? 4 : 4.6}
         fill="#062a33"
         opacity={actor.action === "crr" ? 0.3 : 0.26}
       />
       {walking ? (
         <g className="hb-dust" pointerEvents="none">
-          <circle cx={actor.sx - 8} cy={actor.sy + 1} r={2.4} fill="#e8dcc0" />
-          <circle cx={actor.sx + 2} cy={actor.sy + 3} r={1.9} fill="#e8dcc0" />
-          <circle cx={actor.sx + 9} cy={actor.sy} r={2.1} fill="#e8dcc0" />
+          <circle cx={actor.sx - 7} cy={actor.sy + 1} r={2} fill="#e8dcc0" />
+          <circle cx={actor.sx + 2} cy={actor.sy + 3} r={1.6} fill="#e8dcc0" />
+          <circle cx={actor.sx + 8} cy={actor.sy} r={1.8} fill="#e8dcc0" />
         </g>
       ) : null}
       {bobber ? (
@@ -688,33 +701,40 @@ function ActorSprite({ actor, time }: { actor: RoomActor; time: number }) {
         </g>
       ) : null}
       <g transform={`translate(0 ${-(walkBob + (seated ? 0 : 0))})`}>
-        <image href={src} x={actor.sx - 32} y={actor.sy - 104} width={64} height={110} />
+        <image
+          href={src}
+          x={actor.sx - SPRITE_W / 2}
+          y={actor.sy - FEET_DROP}
+          width={SPRITE_W}
+          height={SPRITE_H}
+        />
       </g>
       <g>
         <rect
           x={actor.sx - plateWidth / 2}
-          y={actor.sy - 117}
+          y={plateTop}
           width={plateWidth}
-          height={16}
-          rx={4}
-          fill={actor.isMe ? "#f7d27a" : "rgba(38, 22, 9, 0.82)"}
-          stroke={actor.isMe ? "#5a3a05" : "rgba(16, 8, 2, 0.9)"}
-          strokeWidth={1.6}
+          height={13}
+          rx={3.5}
+          fill={actor.isMe ? "#f7d27a" : "rgba(20, 14, 6, 0.7)"}
+          stroke={actor.isMe ? "#5a3a05" : "rgba(8, 5, 1, 0.55)"}
+          strokeWidth={1}
         />
         <rect
-          x={actor.sx - plateWidth / 2 + 2}
-          y={actor.sy - 115.4}
-          width={plateWidth - 4}
-          height={4}
-          rx={2}
-          fill={actor.isMe ? "rgba(255, 255, 255, 0.45)" : "rgba(255, 255, 255, 0.08)"}
+          x={actor.sx - plateWidth / 2 + 1.5}
+          y={plateTop + 1.4}
+          width={plateWidth - 3}
+          height={3}
+          rx={1.5}
+          fill={actor.isMe ? "rgba(255, 255, 255, 0.45)" : "rgba(255, 255, 255, 0.07)"}
         />
         <text
           x={actor.sx}
-          y={actor.sy - 106}
+          y={plateTop + 9.7}
           textAnchor="middle"
-          fontSize={8.6}
+          fontSize={7}
           fontFamily="Volter, monospace"
+          letterSpacing="0.02em"
           fill={actor.isMe ? "#3d2a04" : "#ffeec8"}
         >
           {actor.name}
@@ -722,10 +742,10 @@ function ActorSprite({ actor, time }: { actor: RoomActor; time: number }) {
       </g>
       {actor.afk ? (
         <g fontFamily="Volter, monospace" fill="#ffe9a8">
-          <text x={actor.sx + 19} y={actor.sy - 84} fontSize={10} className="hb-zz">
+          <text x={actor.sx + 15} y={actor.sy - FIGURE_H + 2} fontSize={9} className="hb-zz">
             z
           </text>
-          <text x={actor.sx + 25} y={actor.sy - 91} fontSize={8} className="hb-zz-d" opacity={0.75}>
+          <text x={actor.sx + 21} y={actor.sy - FIGURE_H - 4} fontSize={7} className="hb-zz-d" opacity={0.75}>
             Z
           </text>
         </g>
@@ -1238,7 +1258,7 @@ export default function IsoRoom({
         .filter((actor) => actor.bubbles.length > 0)
         .map((actor) => {
           const left = ((actor.sx - VIEWBOX.x) / VIEWBOX.w) * 100;
-          const top = ((actor.sy - 122 - VIEWBOX.y) / VIEWBOX.h) * 100;
+          const top = ((actor.sy - FIGURE_H - 26 - VIEWBOX.y) / VIEWBOX.h) * 100;
           return { actor, left, top };
         }),
     [actors],
