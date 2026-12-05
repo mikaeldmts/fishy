@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import Spritesheet from "components/animation/SpriteAnimator";
 import classNames from "classnames";
 import type {
@@ -44,7 +44,12 @@ export interface NPCProps {
   isManuallyPlaced?: boolean;
   flipped?: boolean;
   /** Which animation plays: idle, walking or the work an AFK cycle is doing. */
-  animation?: "idle-small" | "walking-small" | "axe" | "mining" | "carry";
+  animation?:
+    | "idle-small"
+    | "walking-small"
+    | "attack"
+    | "watering"
+    | "drilling";
 }
 
 export const NPCPlaceable: React.FC<NPCProps & { onClick?: () => void }> = ({
@@ -58,6 +63,12 @@ export const NPCPlaceable: React.FC<NPCProps & { onClick?: () => void }> = ({
   const { scale } = useContext(ZoomContext);
 
   const idle = getAnimatedWebpUrl(parts, [animation]);
+  const idleFallback = getAnimatedWebpUrl(parts, ["idle-small"]);
+  // The animation renderer serves only some animations; a missing one answers
+  // 502, and a broken image would hide the Bumpkin. Keep it on idle instead.
+  const [image, setImage] = useState(idle);
+
+  useEffect(() => setImage(idle), [idle]);
   const auraBack =
     parts.aura &&
     `${CONFIG.PROTECTED_IMAGE_URL}/aura/back/${ITEM_IDS[parts.aura]}.png`;
@@ -110,7 +121,11 @@ export const NPCPlaceable: React.FC<NPCProps & { onClick?: () => void }> = ({
           transform: flipped ? "scaleX(-1)" : undefined,
         }}
       >
-        <img src={idle} style={{ width: `${width * 1.25}px` }} />
+        <img
+          src={image}
+          style={{ width: `${width * 1.25}px` }}
+          onError={() => setImage(idleFallback)}
+        />
       </div>
 
       {auraFront && (

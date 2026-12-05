@@ -88,6 +88,33 @@ export type AFKWorkTarget = {
 export const isAFKChoppableTree = (tree: Tree): boolean =>
   !tree.name || tree.name === "Tree";
 
+/** The building a Bumpkin without a spot on the farm comes out of. */
+const AFK_HOME_BUILDING = "Town Center";
+
+/**
+ * Where a cycle starts, in tile coordinates. A placed Bumpkin starts from its
+ * own spot; one that was never placed comes out of the house. The starting
+ * farm has no placed Bumpkin, so without this the routine would have nothing
+ * to move and the player would never see it working the farm.
+ */
+export const getAFKHome = ({
+  bumpkin,
+  buildings,
+}: Pick<GameState, "bumpkin" | "buildings">): AFKTile => {
+  if (bumpkin.coordinates) {
+    return { x: bumpkin.coordinates.x, y: bumpkin.coordinates.y };
+  }
+
+  const home = buildings[AFK_HOME_BUILDING]?.[0]?.coordinates;
+
+  if (home) {
+    // The tile in front of the door, at the bottom row of the building.
+    return { x: home.x, y: home.y - 1 };
+  }
+
+  return { x: 0, y: 0 };
+};
+
 /**
  * The first job a player would do on the farm right now: harvest a ready
  * crop, chop a grown tree or mine a recovered rock, in that order (the free
@@ -156,7 +183,7 @@ export const planAFKTask = ({
     return { ...work, startedAt: now, endsAt: now + AFK_TICK_MS };
   }
 
-  const home = state.bumpkin.coordinates ?? { x: 0, y: 0 };
+  const home = getAFKHome(state);
   const slot = Math.floor(now / AFK_TICK_MS);
   const spot = AFK_STROLL[slot % AFK_STROLL.length];
 

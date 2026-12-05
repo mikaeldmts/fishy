@@ -8,6 +8,7 @@ import {
 import type { CropPlot } from "features/game/types/game";
 import {
   activityAt,
+  getAFKHome,
   getCyclesExperience,
   settleAFK,
   startAFK,
@@ -283,10 +284,32 @@ describe("afk", () => {
 
   it("strolls around its home when nothing is ready", () => {
     const state = startAFK({ state: INITIAL_FARM, now: NOW });
+    const slot = Math.floor(NOW / AFK_TICK_MS);
+    const spot = AFK_STROLL[slot % AFK_STROLL.length];
+    const home = getAFKHome(INITIAL_FARM);
 
     expect(state.afk?.task?.work).toBeUndefined();
-    expect(AFK_STROLL).toContainEqual(state.afk?.task?.coordinates);
+    expect(state.afk?.task?.coordinates).toEqual({
+      x: home.x + spot.x,
+      y: home.y + spot.y,
+    });
     expect(state.afk?.task?.endsAt).toBe(NOW + AFK_TICK_MS);
+  });
+
+  it("uses the Bumpkin's own spot when it is placed on the farm", () => {
+    const state = {
+      ...INITIAL_FARM,
+      bumpkin: { ...INITIAL_FARM.bumpkin, coordinates: { x: 4, y: 2 } },
+    };
+
+    expect(getAFKHome(state)).toEqual({ x: 4, y: 2 });
+  });
+
+  it("comes out of the house when the Bumpkin was never placed", () => {
+    // The starting farm has no placed Bumpkin: the routine still has to be
+    // visible, so it starts at the door of the Town Center (-1, 1).
+    expect(INITIAL_FARM.bumpkin.coordinates).toBeUndefined();
+    expect(getAFKHome(INITIAL_FARM)).toEqual({ x: -1, y: 0 });
   });
 
   it("stops without losing the experience already earned", () => {

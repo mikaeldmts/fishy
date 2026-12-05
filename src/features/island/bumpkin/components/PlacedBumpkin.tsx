@@ -6,13 +6,15 @@ import { Context } from "features/game/GameProvider";
 import { MoveableComponent } from "features/island/collectibles/MovableComponent";
 import type { PlaceableLocation } from "features/game/types/collectibles";
 import { PlayerNPC } from "./PlayerNPC";
+import { Label } from "components/ui/Label";
 import { SUNNYSIDE } from "assets/sunnyside";
 import { GRID_WIDTH_PX, PIXEL_SCALE } from "features/game/lib/constants";
 import {
   AFK_ACTIVITY_ICONS,
-  AFK_TICK_MS,
+  AFK_WALK_MS,
   AFK_WORK_MS,
   type AFKState,
+  type AFKTile,
 } from "features/game/types/afk";
 import { useNow } from "lib/utils/hooks/useNow";
 
@@ -21,16 +23,27 @@ const _isLandscaping = (state: MachineState) => state.matches("landscaping");
 const _afk = (state: MachineState): AFKState | undefined =>
   state.context.state.afk;
 
-/** The sprite animation of each job, while the routine works the node. */
+/**
+ * The animation of each job. These are the ones the animation renderer serves
+ * for a Bumpkin: `axe`, `mining`, `carry` and `hammering` answer 502 there, and
+ * a broken image hides the Bumpkin for the whole work phase.
+ */
 const AFK_WORK_ANIMATIONS = {
-  harvest: "carry",
-  chop: "axe",
-  mine: "mining",
+  harvest: "watering",
+  chop: "attack",
+  mine: "drilling",
 } as const;
+
+type AFKAnimation =
+  | "idle-small"
+  | "walking-small"
+  | (typeof AFK_WORK_ANIMATIONS)[keyof typeof AFK_WORK_ANIMATIONS];
 
 export const PlacedBumpkin: React.FC<{
   location?: PlaceableLocation;
-}> = ({ location = "farm" }) => {
+  /** Where a cycle starts when the Bumpkin has no placed spot of its own. */
+  home?: AFKTile;
+}> = ({ location = "farm", home: homeProp }) => {
   const { gameService, showAnimations } = useContext(Context);
   const bumpkin = useSelector(gameService, _bumpkin);
   const isLandscaping = useSelector(gameService, _isLandscaping);
@@ -81,25 +94,48 @@ export const PlacedBumpkin: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastActivity?.at, afk?.enabled]);
 
-  // The job of the current cycle: the Bumpkin walks there and works it. The
-  // routine works the farm, so the walk only happens there — in the house or
-  // the interior it stands where it was placed. The walk itself is a CSS
-  // transition, so the HUD only needs a second to switch to the work
-  // animation.
-  const task = afk?.enabled && location === "farm" ? afk.task : undefined;
+  // The routine only works the farm, so the walk happens there: in the house
+  // or the interior the Bumpkin stands where it was placed.
+  const afkActive = !!afk?.enabled && location === "farm";
+  const task = afkActive ? afk.task : undefined;
   const now = useNow({ live: !!task, intervalMs: 1000 });
 
   if (!bumpkin) return null;
 
-  const working = !!task && now >= task.endsAt - AFK_WORK_MS;
-  const animation =
-    task && working && task.work
-      ? AFK_WORK_ANIMATIONS[task.work]
-      : task
-        ? "walking-small"
-        : "idle-small";
+  // Landscaping moves the placed Bumpkin. Without a placed spot it is only the
+  // preview under the cursor.
+  if (isLandscaping) {
+    if (!bumpkin.coordinates) {
+      return (
+        <NPCPlaceable
+          parts={bumpkin.equipped}
+          isManuallyPlaced={true}
+          flipped={bumpkin.flipped}
+        />
+      );
+    }
 
-  if (!bumpkin.coordinates) {
+    return (
+      <MoveableComponent
+        name="Bumpkin"
+        id="main"
+        index={0}
+        x={bumpkin.coordinates.x}
+        y={bumpkin.coordinates.y}
+        location={location}
+      >
+        <NPCPlaceable
+          parts={bumpkin.equipped}
+          isManuallyPlaced={true}
+          flipped={bumpkin.flipped}
+        />
+      </MoveableComponent>
+    );
+  }
+
+  // With no spot on the farm and the routine off, the house draws the Bumpkin.
+  // While the routine runs it comes out to work, so it is drawn here instead.
+  if (!bumpkin.coordinates && !afkActive) {
     return (
       <NPCPlaceable
         parts={bumpkin.equipped}
@@ -109,9 +145,9 @@ export const PlacedBumpkin: React.FC<{
     );
   }
 
-  // One tile of the island grid, so a job on the other side of the farm is
-  // a long walk — exactly what the player sees when they work it themselves.
-  const home = bumpkin.coordinates;
+  // One tile of the island grid, so a job on the other side of the farm is a
+  // long walk — exactly what the player sees when they work it themselves.
+  const home = bumpkin.coordinates ?? homeProp ?? { x: 0, y: 0 };
   const walk = task
     ? {
         x: (task.coordinates.x - home.x) * GRID_WIDTH_PX,
@@ -120,79 +156,79 @@ export const PlacedBumpkin: React.FC<{
       }
     : { x: 0, y: 0 };
 
-  if (!isLandscaping) {
-    return (
-      <>
-        <div
-          style={{
-            position: "relative",
-            top: "-24px",
-            transform: `translate(${walk.x}px, ${walk.y}px)`,
-            transitionProperty: "transform",
-            transitionDuration: `${AFK_TICK_MS - AFK_WORK_MS}ms`,
-            transitionTimingFunction: "linear",
-          }}
-        >
-          <PlayerNPC
-            parts={bumpkin.equipped}
-            isManuallyPlaced={true}
-            flipped={bumpkin.flipped}
-            animation={animation}
-          />
-          <img
-            src={SUNNYSIDE.icons.heart}
-            className={
-              "absolute transition-opacity pointer-events-none" +
-              (showAnimations ? " animate-float" : "")
-            }
-            style={{
-              width: `${PIXEL_SCALE * 10}px`,
-              top: `${PIXEL_SCALE * -8}px`,
-              left: `${PIXEL_SCALE * 3}px`,
-              opacity: showHeart ? 1 : 0,
-            }}
-          />
-          {afk?.enabled && (
-            <div
-              className="absolute flex flex-col items-center pointer-events-none"
-              style={{
-                top: `${PIXEL_SCALE * -16}px`,
-                left: `${PIXEL_SCALE * -2}px`,
-              }}
-            >
-              <div className="flex items-center space-x-1 bg-[#c28569] px-1 py-0.5 rounded">
-                <span className="text-[10px] leading-none">
-                  {afkActivity?.icon ?? "🌾"}
-                </span>
-                {afkActivity && (
-                  <span className="text-[8px] leading-none text-white">
-                    {"+"}
-                    {afkActivity.experience}
-                    {" XP"}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </>
-    );
-  }
+  // A cycle walks to the node, works it, then waits for the settlement that
+  // applies the work and plans the next cycle.
+  const walkEndsAt = task ? task.startedAt + AFK_WALK_MS : 0;
+  const workEndsAt = walkEndsAt + AFK_WORK_MS;
+  const phase = !task
+    ? "idle"
+    : now < walkEndsAt
+      ? "walk"
+      : now < workEndsAt
+        ? "work"
+        : "wait";
+
+  const animation: AFKAnimation =
+    phase === "walk"
+      ? "walking-small"
+      : phase === "work" && task?.work
+        ? AFK_WORK_ANIMATIONS[task.work]
+        : "idle-small";
+
+  // Face the way it walks; standing still keeps the player's own flip.
+  const flipped = walk.x < 0 ? true : walk.x > 0 ? false : bumpkin.flipped;
+
+  const currentIcon = task?.work ? AFK_ACTIVITY_ICONS[task.work] : undefined;
 
   return (
-    <MoveableComponent
-      name="Bumpkin"
-      id="main"
-      index={0}
-      x={bumpkin.coordinates.x}
-      y={bumpkin.coordinates.y}
-      location={location}
+    <div
+      style={{
+        position: "relative",
+        top: "-24px",
+        transform: `translate(${walk.x}px, ${walk.y}px)`,
+        transitionProperty: "transform",
+        transitionDuration: `${AFK_WALK_MS}ms`,
+        transitionTimingFunction: "linear",
+      }}
     >
-      <NPCPlaceable
+      <PlayerNPC
         parts={bumpkin.equipped}
         isManuallyPlaced={true}
-        flipped={bumpkin.flipped}
+        flipped={flipped}
+        animation={animation}
       />
-    </MoveableComponent>
+      <img
+        src={SUNNYSIDE.icons.heart}
+        className={
+          "absolute transition-opacity pointer-events-none" +
+          (showAnimations ? " animate-float" : "")
+        }
+        style={{
+          width: `${PIXEL_SCALE * 10}px`,
+          top: `${PIXEL_SCALE * -8}px`,
+          left: `${PIXEL_SCALE * 3}px`,
+          opacity: showHeart ? 1 : 0,
+        }}
+      />
+      {afkActive && (afkActivity || currentIcon) && (
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            top: `${PIXEL_SCALE * -17}px`,
+            left: `${PIXEL_SCALE * 8}px`,
+            transform: "translateX(-50%)",
+          }}
+        >
+          {afkActivity ? (
+            <Label type="success">
+              <span>{afkActivity.icon}</span>
+              <span className="ml-1">{`+${afkActivity.experience} XP`}</span>
+            </Label>
+          ) : (
+            <Label type="chill">{currentIcon}</Label>
+          )}
+        </div>
+      )}
+    </div>
   );
 };

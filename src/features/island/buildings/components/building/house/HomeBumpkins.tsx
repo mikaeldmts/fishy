@@ -34,6 +34,7 @@ const BACKYARD_CAPACITY: Record<IslandType, number> = {
 };
 
 const _isLandscaping = (state: MachineState) => state.matches("landscaping");
+const _afkEnabled = (state: MachineState) => !!state.context.state.afk?.enabled;
 
 export const HomeBumpkins: React.FC<Props> = ({ game }) => {
   const { gameService } = useContext(Context);
@@ -43,6 +44,9 @@ export const HomeBumpkins: React.FC<Props> = ({ game }) => {
   const [selectedFarmHandId, setSelectedFarmHandId] = useState<string>();
 
   const isLandscaping = useSelector(gameService, _isLandscaping);
+  // While the routine runs an unplaced Bumpkin is out working the farm, so it
+  // must not also stand at the door (two Bumpkins on screen).
+  const afkEnabled = useSelector(gameService, _afkEnabled);
 
   const bumpkin = game.bumpkin as Bumpkin;
   const farmHands = game.farmHands.bumpkins;
@@ -74,7 +78,7 @@ export const HomeBumpkins: React.FC<Props> = ({ game }) => {
   return (
     <>
       <div className="flex w-full">
-        {!bumpkin.coordinates && (
+        {!bumpkin.coordinates && (!afkEnabled || isLandscaping) && (
           <div
             className={classNames("mr-1 relative", {
               "cursor-pointer hover:img-highlight": isLandscaping,

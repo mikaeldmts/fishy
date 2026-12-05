@@ -47,12 +47,16 @@ export const AFKWidget: React.FC = () => {
   const due = enabled && nextTickAt !== undefined && now >= nextTickAt;
 
   // A whole cycle is paid the second it is due, so the countdown and the gain
-  // arrive together instead of up to a poll later.
+  // arrive together instead of up to a poll later. The event is retried while
+  // the cycle stays due: one sent while the machine is between states (a menu
+  // open, an autosave running) is dropped, and without the retry the routine
+  // would stall until something else moved it. Settling a paid cycle is a
+  // no-op, so a retry costs nothing.
   useEffect(() => {
     if (!due) return;
 
     gameService.send({ type: "afk.ticked" });
-  }, [due, gameService, nextTickAt]);
+  }, [due, gameService, nextTickAt, now]);
 
   // Flash the experience of each completed cycle.
   useEffect(() => {

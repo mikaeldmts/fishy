@@ -89,8 +89,19 @@ export const AFK_REPORT_MIN_MS = 5 * 60 * 1000;
  */
 export const AFK_MAX_EXPERIENCE = 2_000;
 
-/** The last stretch of a cycle the Bumpkin spends working, after the walk. */
-export const AFK_WORK_MS = 10_000;
+/**
+ * The first stretch of a cycle: the Bumpkin walks from where it worked to the
+ * node of this cycle. A cycle is a minute long, so the walk is a few seconds,
+ * not a slow slide across the farm.
+ */
+export const AFK_WALK_MS = 15_000;
+
+/**
+ * The stretch of a cycle the Bumpkin spends working the node, right after the
+ * walk. The work itself is applied when the cycle ends, so the tool swing is
+ * seen before the harvest, chop or mine lands.
+ */
+export const AFK_WORK_MS = 25_000;
 
 /**
  * Where a Bumpkin with nothing ready strolls, cycled one per cycle. Idle work
@@ -132,6 +143,10 @@ export type AFKReport = {
  * The job of the current cycle: the Bumpkin walks from where it was to
  * `coordinates` and works there. `work` is absent when nothing on the farm is
  * ready, and the Bumpkin strolls around its home instead.
+ *
+ * Within the cycle, `startedAt` → `startedAt + AFK_WALK_MS` is the walk and
+ * the next `AFK_WORK_MS` is the work; the rest waits for `endsAt`, when the
+ * work is applied and the next cycle is planned.
  */
 export type AFKTask = {
   work?: AFKWork;

@@ -20,6 +20,7 @@ import { Hud } from "features/island/hud/Hud";
 import { Resource } from "features/island/resources/Resource";
 import { Placeable } from "./placeable/Placeable";
 import type { MachineState } from "../lib/gameMachine";
+import { getAFKHome } from "../lib/afk";
 import { getGameGrid } from "./placeable/lib/makeGrid";
 import { LandscapingHud } from "features/island/hud/LandscapingHud";
 import { Mushroom } from "features/island/mushrooms/Mushroom";
@@ -267,6 +268,7 @@ const _petNFTPositions = (state: MachineState) => {
 };
 
 const _bumpkinPlacement = (state: MachineState) => state.context.state.bumpkin;
+const _afkEnabled = (state: MachineState) => !!state.context.state.afk?.enabled;
 const _token = (state: AuthMachineState) => state.context.user.rawToken ?? "";
 
 const _farmHandPositions = (state: MachineState) => {
@@ -429,6 +431,7 @@ export const LandComponent: React.FC = () => {
     comparePositions,
   );
   const bumpkin = useSelector(gameService, _bumpkinPlacement);
+  const afkEnabled = useSelector(gameService, _afkEnabled);
   const token = useSelector(authService, _token);
   const { airdrops } = useSelector(
     gameService,
@@ -1105,25 +1108,29 @@ export const LandComponent: React.FC = () => {
   }, [farmHands]);
 
   const bumpkinElement = useMemo(() => {
-    if (!bumpkin?.coordinates || (bumpkin.location ?? "farm") !== "farm")
-      return [];
+    if (!bumpkin || (bumpkin.location ?? "farm") !== "farm") return [];
 
-    const { x, y, oX, oY } = bumpkin.coordinates;
+    // The AFK routine works the farm even before the Bumpkin is placed: it
+    // walks out of the house, so it has to be rendered here to be seen. While
+    // landscaping it stays at the house instead, where it can be placed.
+    if (!bumpkin.coordinates && (!afkEnabled || landscaping)) return [];
+
+    const home = bumpkin.coordinates ?? getAFKHome({ bumpkin, buildings });
 
     return [
       <MapPlacement
         key="main-bumpkin"
-        x={x}
-        y={y}
-        oX={oX}
-        oY={oY}
+        x={home.x}
+        y={home.y}
+        oX={bumpkin.coordinates?.oX}
+        oY={bumpkin.coordinates?.oY}
         height={1}
         width={1}
       >
-        <PlacedBumpkin />
+        <PlacedBumpkin home={home} />
       </MapPlacement>,
     ];
-  }, [bumpkin]);
+  }, [bumpkin, afkEnabled, buildings, landscaping]);
 
   const airdropElements = useMemo(() => {
     if (!airdrops) return [];
