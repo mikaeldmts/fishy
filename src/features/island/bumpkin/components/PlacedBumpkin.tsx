@@ -7,13 +7,26 @@ import { MoveableComponent } from "features/island/collectibles/MovableComponent
 import type { PlaceableLocation } from "features/game/types/collectibles";
 import { PlayerNPC } from "./PlayerNPC";
 import { SUNNYSIDE } from "assets/sunnyside";
-import { PIXEL_SCALE } from "features/game/lib/constants";
-import { AFK_ACTIVITY_ICONS, type AFKState } from "features/game/types/afk";
+import { GRID_WIDTH_PX, PIXEL_SCALE } from "features/game/lib/constants";
+import {
+  AFK_ACTIVITY_ICONS,
+  AFK_TICK_MS,
+  AFK_WORK_MS,
+  type AFKState,
+} from "features/game/types/afk";
+import { useNow } from "lib/utils/hooks/useNow";
 
 const _bumpkin = (state: MachineState) => state.context.state.bumpkin;
 const _isLandscaping = (state: MachineState) => state.matches("landscaping");
 const _afk = (state: MachineState): AFKState | undefined =>
   state.context.state.afk;
+
+/** The sprite animation of each job, while the routine works the node. */
+const AFK_WORK_ANIMATIONS = {
+  harvest: "carry",
+  chop: "axe",
+  mine: "mining",
+} as const;
 
 export const PlacedBumpkin: React.FC<{
   location?: PlaceableLocation;
@@ -68,7 +81,23 @@ export const PlacedBumpkin: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastActivity?.at, afk?.enabled]);
 
+  // The job of the current cycle: the Bumpkin walks there and works it. The
+  // routine works the farm, so the walk only happens there — in the house or
+  // the interior it stands where it was placed. The walk itself is a CSS
+  // transition, so the HUD only needs a second to switch to the work
+  // animation.
+  const task = afk?.enabled && location === "farm" ? afk.task : undefined;
+  const now = useNow({ live: !!task, intervalMs: 1000 });
+
   if (!bumpkin) return null;
+
+  const working = !!task && now >= task.endsAt - AFK_WORK_MS;
+  const animation =
+    task && working && task.work
+      ? AFK_WORK_ANIMATIONS[task.work]
+      : task
+        ? "walking-small"
+        : "idle-small";
 
   if (!bumpkin.coordinates) {
     return (
@@ -80,14 +109,35 @@ export const PlacedBumpkin: React.FC<{
     );
   }
 
+  // One tile of the island grid, so a job on the other side of the farm is
+  // a long walk — exactly what the player sees when they work it themselves.
+  const home = bumpkin.coordinates;
+  const walk = task
+    ? {
+        x: (task.coordinates.x - home.x) * GRID_WIDTH_PX,
+        // y is inverted on screen (positive y in game coords = up).
+        y: -(task.coordinates.y - home.y) * GRID_WIDTH_PX,
+      }
+    : { x: 0, y: 0 };
+
   if (!isLandscaping) {
     return (
       <>
-        <div style={{ position: "relative", top: "-24px" }}>
+        <div
+          style={{
+            position: "relative",
+            top: "-24px",
+            transform: `translate(${walk.x}px, ${walk.y}px)`,
+            transitionProperty: "transform",
+            transitionDuration: `${AFK_TICK_MS - AFK_WORK_MS}ms`,
+            transitionTimingFunction: "linear",
+          }}
+        >
           <PlayerNPC
             parts={bumpkin.equipped}
             isManuallyPlaced={true}
             flipped={bumpkin.flipped}
+            animation={animation}
           />
           <img
             src={SUNNYSIDE.icons.heart}

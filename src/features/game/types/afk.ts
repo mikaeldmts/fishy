@@ -2,8 +2,10 @@
  * AFK routine ("modo AFK").
  *
  * With the routine on, the player's Bumpkin keeps working the farm while the
- * player is idle — or away entirely — and earns experience. The state only
- * stores when the routine started and the last cycle already paid out, so a
+ * player is idle — or away entirely. It does the same work a player would:
+ * it walks to a ready crop, a grown tree or a recovered rock, harvests, chops
+ * or mines it, and earns experience. The state only stores when the routine
+ * started, the last cycle already paid out and the job of the next cycle, so a
  * farm loaded after hours offline settles every missed cycle once, on load
  * (see `lib/afk.ts`).
  */
@@ -20,6 +22,15 @@ export type AFKActivity = {
   name: AFKActivityName;
   /** Experience granted by one completed cycle of the activity. */
   experience: number;
+};
+
+/** Real work the routine does on the farm, exactly as the player would. */
+export type AFKWork = "harvest" | "chop" | "mine";
+
+/** A spot on the farm, in tile coordinates (the game's x/y grid). */
+export type AFKTile = {
+  x: number;
+  y: number;
 };
 
 /** Emoji shown next to an activity, ingame and in the panel. */
@@ -42,6 +53,24 @@ export const AFK_ACTIVITIES: readonly AFKActivity[] = [
   { name: "tend", experience: 2 },
 ];
 
+const activity = (name: AFKActivityName): AFKActivity => {
+  const found = AFK_ACTIVITIES.find((entry) => entry.name === name);
+
+  if (!found) throw new Error(`Missing AFK activity ${name}`);
+
+  return found;
+};
+
+/**
+ * The rotation entry (its experience) of a piece of real work, so doing the
+ * job pays exactly what the routine always paid for it.
+ */
+export const AFK_WORK_ACTIVITY: Record<AFKWork, AFKActivity> = {
+  harvest: activity("harvest"),
+  chop: activity("chop"),
+  mine: activity("mine"),
+};
+
 /**
  * Time per activity. A minute is deliberately slower than playing the farm,
  * so the routine is a convenience rather than the best way to level up.
@@ -60,6 +89,24 @@ export const AFK_REPORT_MIN_MS = 5 * 60 * 1000;
  */
 export const AFK_MAX_EXPERIENCE = 2_000;
 
+/** The last stretch of a cycle the Bumpkin spends working, after the walk. */
+export const AFK_WORK_MS = 10_000;
+
+/**
+ * Where a Bumpkin with nothing ready strolls, cycled one per cycle. Idle work
+ * keeps the farm's Bumpkin moving around its home instead of standing still.
+ */
+export const AFK_STROLL: readonly AFKTile[] = [
+  { x: 2, y: 0 },
+  { x: 2, y: -2 },
+  { x: 0, y: -2 },
+  { x: -2, y: -2 },
+  { x: -2, y: 0 },
+  { x: -2, y: 2 },
+  { x: 0, y: 2 },
+  { x: 2, y: 2 },
+];
+
 /** The last completed activity, for the floating feedback above the Bumpkin. */
 export type AFKLastActivity = AFKActivity & { at: number };
 
@@ -72,8 +119,30 @@ export type AFKReport = {
   activities: number;
   /** True when the time away was cut to `AFK_OFFLINE_CAP_MS`. */
   capped: boolean;
+  /**
+   * Works done (a cycle with nothing ready still earns, but no work). Missing
+   * on reports saved before the routine did real work.
+   */
+  worked?: number;
   /** Set once the welcome back panel has shown it. */
   seen?: boolean;
+};
+
+/**
+ * The job of the current cycle: the Bumpkin walks from where it was to
+ * `coordinates` and works there. `work` is absent when nothing on the farm is
+ * ready, and the Bumpkin strolls around its home instead.
+ */
+export type AFKTask = {
+  work?: AFKWork;
+  /** The plot, tree or rock worked, so the reducer hits the same node. */
+  index?: string;
+  /** Where the Bumpkin walks to, in tile coordinates. */
+  coordinates: AFKTile;
+  /** When the walk started (the previous cycle's end). */
+  startedAt: number;
+  /** When the cycle ends: the work pays out here and the next walk starts. */
+  endsAt: number;
 };
 
 export type AFKState = {
@@ -86,4 +155,6 @@ export type AFKState = {
   experience: number;
   lastActivity?: AFKLastActivity;
   report?: AFKReport;
+  /** The job of the current cycle, for the HUD walk. */
+  task?: AFKTask;
 };

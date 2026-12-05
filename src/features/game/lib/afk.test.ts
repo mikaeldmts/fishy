@@ -1,5 +1,11 @@
+import { Decimal } from "decimal.js-light";
 import { INITIAL_FARM } from "features/game/lib/constants";
-import { AFK_OFFLINE_CAP_MS, AFK_TICK_MS } from "features/game/types/afk";
+import {
+  AFK_OFFLINE_CAP_MS,
+  AFK_STROLL,
+  AFK_TICK_MS,
+} from "features/game/types/afk";
+import type { CropPlot } from "features/game/types/game";
 import {
   activityAt,
   getCyclesExperience,
@@ -7,6 +13,14 @@ import {
   startAFK,
   stopAFK,
 } from "./afk";
+
+/** A Sunflower planted an hour ago: ready to harvest at `NOW`. */
+const crop = (plantedAt: number): CropPlot => ({
+  createdAt: plantedAt,
+  x: 0,
+  y: 0,
+  crop: { id: "c", name: "Sunflower", plantedAt },
+});
 
 /** A minute 0 of the activity rotation, so every expectation is exact. */
 const NOW = 6 * 60_000 * Math.floor(Date.UTC(2025, 5, 1) / (6 * 60_000));
@@ -71,6 +85,8 @@ describe("afk", () => {
       experience: settled.experience,
       activities: 7,
       capped: false,
+      // No axes, crops or pickaxes in the starting farm: nothing to work.
+      worked: 0,
     });
   });
 
@@ -118,6 +134,138 @@ describe("afk", () => {
     });
 
     expect(next.state.afk?.report).toEqual(settled.state.afk?.report);
+  });
+
+  it("harvests a ready crop instead of only pretending to", () => {
+    const state = startAFK({
+      state: { ...INITIAL_FARM, crops: { 1: crop(NOW - 60 * 60_000) } },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    // The yield is the player's own: harvesting pays the crop and its XP.
+    expect(settled.state.inventory.Sunflower?.gte(1)).toBe(true);
+    expect(settled.activity?.name).toBe("harvest");
+    expect(settled.experience).toBe(3);
+    expect(settled.state.crops[1]?.crop).toBeUndefined();
+  });
+
+  it("replants the crop it harvested when the seed is in the inventory", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        crops: { 1: crop(NOW - 60 * 60_000) },
+        inventory: {
+          ...INITIAL_FARM.inventory,
+          "Sunflower Seed": new Decimal(1),
+        },
+      },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    expect(settled.state.crops[1]?.crop?.name).toBe("Sunflower");
+    expect(settled.state.inventory["Sunflower Seed"]?.toNumber()).toBe(0);
+  });
+
+  it("chops a grown tree with the player's own axe", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        inventory: { ...INITIAL_FARM.inventory, Axe: new Decimal(2) },
+      },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    expect(settled.state.inventory.Wood?.gte(1)).toBe(true);
+    expect(settled.state.inventory.Axe?.toNumber()).toBe(1);
+    expect(settled.activity?.name).toBe("chop");
+    expect(settled.experience).toBe(4);
+    expect(settled.report?.worked).toBeUndefined();
+  });
+
+  it("mines a recovered rock with the player's own pickaxe", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        inventory: { ...INITIAL_FARM.inventory, Pickaxe: new Decimal(1) },
+      },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    expect(settled.state.inventory.Stone?.gte(1)).toBe(true);
+    expect(settled.state.inventory.Pickaxe?.toNumber()).toBe(0);
+    expect(settled.activity?.name).toBe("mine");
+    expect(settled.experience).toBe(4);
+  });
+
+  it("does not chop without an axe", () => {
+    const state = startAFK({ state: INITIAL_FARM, now: NOW });
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    // The grown trees stay standing and the cycle only practices.
+    expect(settled.state.trees[1]?.wood.choppedAt).toBe(0);
+    expect(settled.activity?.name).toBe("harvest");
+  });
+
+  it("works a tree again only once it grows back", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        // One tree only, so the cycles in between have nothing to work.
+        trees: { 1: INITIAL_FARM.trees[1] },
+        inventory: { ...INITIAL_FARM.inventory, Axe: new Decimal(3) },
+      },
+      now: NOW,
+    });
+
+    // A basic tree takes two hours to grow back: 130 minutes chop it twice
+    // (at minute 1 and at minute 122), and the minutes between practice.
+    const settled = settleAFK({
+      state,
+      now: NOW + AFK_TICK_MS * 130,
+      farmId: 1,
+    });
+
+    expect(settled.state.inventory.Axe?.toNumber()).toBe(1);
+    expect(settled.state.trees[1]?.wood.choppedAt).toBe(
+      NOW + AFK_TICK_MS * 122,
+    );
+  });
+
+  it("walks to the job of the next cycle", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        inventory: { ...INITIAL_FARM.inventory, Axe: new Decimal(3) },
+      },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    // Tree 1 is chopped first; the Bumpkin then walks to tree 2 (at 5, 0).
+    expect(settled.state.afk?.task).toMatchObject({
+      work: "chop",
+      index: "2",
+      coordinates: { x: 5, y: 0 },
+      startedAt: NOW + AFK_TICK_MS,
+      endsAt: NOW + AFK_TICK_MS * 2,
+    });
+  });
+
+  it("strolls around its home when nothing is ready", () => {
+    const state = startAFK({ state: INITIAL_FARM, now: NOW });
+
+    expect(state.afk?.task?.work).toBeUndefined();
+    expect(AFK_STROLL).toContainEqual(state.afk?.task?.coordinates);
+    expect(state.afk?.task?.endsAt).toBe(NOW + AFK_TICK_MS);
   });
 
   it("stops without losing the experience already earned", () => {

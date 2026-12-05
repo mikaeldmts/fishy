@@ -8,6 +8,7 @@ export type AFKTickAction = {
 type Options = {
   state: Readonly<GameState>;
   action: AFKTickAction;
+  farmId?: number;
   createdAt?: number;
 };
 
@@ -17,7 +18,8 @@ type Options = {
  */
 export function settleAFKTick({
   state,
+  farmId = 0,
   createdAt = Date.now(),
 }: Options): GameState {
-  return settleAFK({ state, now: createdAt }).state;
+  return settleAFK({ state, now: createdAt, farmId }).state;
 }

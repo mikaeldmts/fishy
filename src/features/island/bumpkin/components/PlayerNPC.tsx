@@ -38,6 +38,7 @@ const _gameState = (state: MachineState) => state.context.state;
 export const PlayerNPC: React.FC<NPCProps> = ({
   parts: bumpkinParts,
   flipped,
+  animation,
 }) => {
   const [open, setOpen] = useState(false);
   const { gameService } = useContext(Context);
@@ -73,6 +74,7 @@ export const PlayerNPC: React.FC<NPCProps> = ({
         parts={bumpkinParts}
         onClick={handleClick}
         flipped={flipped}
+        animation={animation}
       />
 
       {showHelper && (

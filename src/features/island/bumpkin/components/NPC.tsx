@@ -43,6 +43,8 @@ export interface NPCProps {
   // Set to true if an NPC is manually placed on the island (e.g. Bumpkin or FarmHand)
   isManuallyPlaced?: boolean;
   flipped?: boolean;
+  /** Which animation plays: idle, walking or the work an AFK cycle is doing. */
+  animation?: "idle-small" | "walking-small" | "axe" | "mining" | "carry";
 }
 
 export const NPCPlaceable: React.FC<NPCProps & { onClick?: () => void }> = ({
@@ -51,10 +53,11 @@ export const NPCPlaceable: React.FC<NPCProps & { onClick?: () => void }> = ({
   width = PIXEL_SCALE * 16, // Default to original width if not passed
   isManuallyPlaced = false,
   flipped = false,
+  animation = "idle-small",
 }) => {
   const { scale } = useContext(ZoomContext);
 
-  const idle = getAnimatedWebpUrl(parts, ["idle-small"]);
+  const idle = getAnimatedWebpUrl(parts, [animation]);
   const auraBack =
     parts.aura &&
     `${CONFIG.PROTECTED_IMAGE_URL}/aura/back/${ITEM_IDS[parts.aura]}.png`;

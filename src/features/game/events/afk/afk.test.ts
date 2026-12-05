@@ -15,11 +15,13 @@ describe("afk.toggled", () => {
       createdAt: NOW,
     });
 
-    expect(state.afk).toEqual({
+    expect(state.afk).toMatchObject({
       enabled: true,
       startedAt: NOW,
       lastTick: NOW,
       experience: 0,
+      // The walk of the first cycle starts right away.
+      task: { startedAt: NOW, endsAt: NOW + AFK_TICK_MS },
     });
   });
 

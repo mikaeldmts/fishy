@@ -111,6 +111,7 @@ export async function loadSession(request: Request): Promise<Response> {
     state: game,
     offline: true,
     since: Number.isNaN(lastSynced) ? undefined : lastSynced,
+    farmId: Number(farmId),
   });
 
   return {

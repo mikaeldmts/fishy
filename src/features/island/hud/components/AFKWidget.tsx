@@ -92,10 +92,15 @@ export const AFKWidget: React.FC = () => {
     );
   }
 
+  // While a cycle has a job, the Bumpkin is on its way to (or working) it,
+  // so the widget names that job; a cycle with nothing ready practices.
   const upcoming = activityAt(Math.floor((lastTick ?? now) / AFK_TICK_MS));
-  const icon = lastActivity
-    ? AFK_ACTIVITY_ICONS[lastActivity.name]
-    : AFK_ACTIVITY_ICONS[upcoming.name];
+  const job = afk?.task?.work;
+  const icon = job
+    ? AFK_ACTIVITY_ICONS[job]
+    : lastActivity
+      ? AFK_ACTIVITY_ICONS[lastActivity.name]
+      : AFK_ACTIVITY_ICONS[upcoming.name];
   const secondsLeft = nextTickAt
     ? Math.max(0, Math.ceil((nextTickAt - now) / 1000))
     : 0;
@@ -122,7 +127,7 @@ export const AFKWidget: React.FC = () => {
         </span>
         <span className="text-xxs leading-tight">
           {t("afk.hud.next", {
-            activity: t(`afk.activities.${upcoming.name}`),
+            activity: t(`afk.activities.${job ?? upcoming.name}`),
             time: secondsToString(secondsLeft, {
               length: "short",
               isShortFormat: true,

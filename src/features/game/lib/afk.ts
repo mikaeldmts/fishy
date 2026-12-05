@@ -1,15 +1,32 @@
 import { produce } from "immer";
+import { Decimal } from "decimal.js-light";
 
 import {
   AFK_ACTIVITIES,
   AFK_MAX_EXPERIENCE,
   AFK_OFFLINE_CAP_MS,
   AFK_REPORT_MIN_MS,
+  AFK_STROLL,
   AFK_TICK_MS,
+  AFK_WORK_ACTIVITY,
   type AFKActivity,
   type AFKReport,
+  type AFKTask,
+  type AFKTile,
+  type AFKWork,
 } from "../types/afk";
+import { CROPS, type CropName } from "../types/crops";
+import { SEEDS, type SeedName } from "../types/seeds";
 import type { GameState } from "../types/game";
+import { canChop, chop, getTreeReadyAt } from "../events/landExpansion/chop";
+import {
+  getCropReadyAt,
+  harvest,
+  isReadyToHarvest,
+} from "../events/landExpansion/harvest";
+import { mineStone } from "../events/landExpansion/stoneMine";
+import { plant } from "../events/landExpansion/plant";
+import { canMine, getMineReadyAt } from "./resourceNodes";
 
 /** The activity of the cycle at `slot` (a whole `AFK_TICK_MS` since epoch). */
 export const activityAt = (slot: number): AFKActivity => {
@@ -56,6 +73,209 @@ export const getDueCycles = ({
   };
 };
 
+/** A job the routine can start right now, with the node it works. */
+export type AFKWorkTarget = {
+  work: AFKWork;
+  index: string;
+  coordinates: AFKTile;
+};
+
+/**
+ * The first job a player would do on the farm right now: harvest a ready
+ * crop, chop a grown tree or mine a recovered rock, in that order (the free
+ * work first). Only work the farm can pay for: a chop needs an axe and a mine
+ * needs a pickaxe, exactly like the player's own.
+ */
+export const findAFKWork = ({
+  state,
+  now,
+}: {
+  state: GameState;
+  now: number;
+}): AFKWorkTarget | null => {
+  for (const [index, plot] of Object.entries(state.crops)) {
+    const crop = plot.crop;
+
+    if (!crop || plot.x === undefined || plot.y === undefined) continue;
+
+    if (
+      !isReadyToHarvest(now, crop, CROPS[crop.name], state, plot.fertiliser)
+    ) {
+      continue;
+    }
+
+    return { work: "harvest", index, coordinates: { x: plot.x, y: plot.y } };
+  }
+
+  if ((state.inventory.Axe ?? new Decimal(0)).gte(1)) {
+    for (const [index, tree] of Object.entries(state.trees)) {
+      if (tree.x === undefined || tree.y === undefined) continue;
+      if (!canChop(tree, state, now)) continue;
+
+      return { work: "chop", index, coordinates: { x: tree.x, y: tree.y } };
+    }
+  }
+
+  if ((state.inventory.Pickaxe ?? new Decimal(0)).gte(1)) {
+    for (const [index, rock] of Object.entries(state.stones)) {
+      if (rock.x === undefined || rock.y === undefined) continue;
+      if (!canMine(rock, rock.name ?? "Stone Rock", state, now)) continue;
+
+      return { work: "mine", index, coordinates: { x: rock.x, y: rock.y } };
+    }
+  }
+
+  return null;
+};
+
+/**
+ * The job of the next cycle, for the HUD to walk the Bumpkin to. With
+ * nothing ready it strolls around its home instead, so the farm's Bumpkin is
+ * never frozen between cycles.
+ */
+export const planAFKTask = ({
+  state,
+  now,
+}: {
+  state: GameState;
+  now: number;
+}): AFKTask => {
+  const work = findAFKWork({ state, now });
+
+  if (work) {
+    return { ...work, startedAt: now, endsAt: now + AFK_TICK_MS };
+  }
+
+  const home = state.bumpkin.coordinates ?? { x: 0, y: 0 };
+  const slot = Math.floor(now / AFK_TICK_MS);
+  const spot = AFK_STROLL[slot % AFK_STROLL.length];
+
+  return {
+    coordinates: { x: home.x + spot.x, y: home.y + spot.y },
+    startedAt: now,
+    endsAt: now + AFK_TICK_MS,
+  };
+};
+
+/**
+ * When the first node of the farm can be worked again, so a settlement with
+ * nothing to do can skip the cycles that would find nothing (a 12 hour
+ * settlement is otherwise 720 scans of every plot, tree and rock).
+ */
+export const nextAFKReadyAt = ({
+  state,
+  now,
+}: {
+  state: GameState;
+  now: number;
+}): number | undefined => {
+  const times: number[] = [];
+
+  for (const plot of Object.values(state.crops)) {
+    const crop = plot.crop;
+
+    if (!crop || plot.x === undefined || plot.y === undefined) continue;
+
+    times.push(getCropReadyAt(crop, CROPS[crop.name], state, plot.fertiliser));
+  }
+
+  if ((state.inventory.Axe ?? new Decimal(0)).gte(1)) {
+    for (const tree of Object.values(state.trees)) {
+      if (tree.x === undefined || tree.y === undefined) continue;
+
+      times.push(getTreeReadyAt(tree, state));
+    }
+  }
+
+  if ((state.inventory.Pickaxe ?? new Decimal(0)).gte(1)) {
+    for (const rock of Object.values(state.stones)) {
+      if (rock.x === undefined || rock.y === undefined) continue;
+
+      times.push(getMineReadyAt(rock, rock.name ?? "Stone Rock", state));
+    }
+  }
+
+  const ahead = times.filter((time) => time >= now);
+
+  return ahead.length ? Math.min(...ahead) : undefined;
+};
+
+/** The seed that plants `crop`, so a harvested plot can be replanted. */
+const seedFor = (crop: CropName): SeedName | undefined => {
+  const name = (Object.keys(SEEDS) as SeedName[]).find(
+    (seed) => SEEDS[seed].yield === crop,
+  );
+
+  return name;
+};
+
+/**
+ * Does the job on the farm with the player's own reducers, so the routine
+ * pays exactly the yield (and spends exactly the tools) a player would get.
+ */
+const performAFKWork = ({
+  state,
+  work,
+  now,
+  farmId,
+}: {
+  state: GameState;
+  work: AFKWorkTarget;
+  now: number;
+  farmId: number;
+}): GameState => {
+  if (work.work === "chop") {
+    return chop({
+      state,
+      action: { type: "timber.chopped", index: work.index, item: "Wood" },
+      farmId,
+      createdAt: now,
+    });
+  }
+
+  if (work.work === "mine") {
+    return mineStone({
+      state,
+      action: { type: "stoneRock.mined", index: work.index },
+      farmId,
+      createdAt: now,
+    });
+  }
+
+  const crop = state.crops[work.index]?.crop?.name;
+  const harvested = harvest({
+    state,
+    action: { type: "crop.harvested", index: work.index },
+    farmId,
+    createdAt: now,
+  });
+
+  // A player replants what they just harvested, so the farm keeps producing
+  // while they are away. Without a seed in the inventory the plot stays open.
+  const seed = crop ? seedFor(crop) : undefined;
+  const seeds = seed ? harvested.inventory[seed] : undefined;
+
+  if (!seed || !seeds || seeds.lt(1)) return harvested;
+
+  try {
+    return plant({
+      state: harvested,
+      action: {
+        type: "seed.planted",
+        item: seed,
+        index: work.index,
+        // A stable id of its own: `plant` would otherwise fall back to
+        // `crypto.randomUUID`, which the tests (and older devices) lack.
+        cropId: `afk${Math.floor(now / 1000).toString(36)}${work.index}`,
+      },
+      createdAt: now,
+    });
+  } catch {
+    // The seed is out of season: the harvest still happened.
+    return harvested;
+  }
+};
+
 /** Switches the routine on, starting the pending time from `now`. */
 export const startAFK = ({
   state,
@@ -71,6 +291,7 @@ export const startAFK = ({
       // A restart never pays out the time before it: the next cycle starts here.
       lastTick: now,
       experience: 0,
+      task: planAFKTask({ state, now }),
     };
   });
 
@@ -80,6 +301,8 @@ export const stopAFK = ({ state }: { state: GameState }): GameState =>
     if (!draft.afk) return;
 
     draft.afk.enabled = false;
+    // Without a job the Bumpkin walks back to its spot on the farm.
+    draft.afk.task = undefined;
   });
 
 export type AFKSettlement = {
@@ -93,7 +316,11 @@ export type AFKSettlement = {
 };
 
 /**
- * Pays out every cycle the routine completed since the last settlement.
+ * Pays out every cycle the routine completed since the last settlement, and
+ * does the work of each one on the farm: it walks to a ready crop, tree or
+ * rock and harvests, chops or mines it with the player's own reducers. A
+ * cycle with nothing to do keeps the practice experience the routine always
+ * paid, so a farm with every node growing still levels the Bumpkin up.
  *
  * `since` lets the farm load settle from the server's last save: the client
  * clock alone would pay out time an older local backup already paid, while
@@ -104,6 +331,7 @@ export function settleAFK({
   now = Date.now(),
   offline = false,
   since,
+  farmId = 0,
 }: {
   state: GameState;
   now?: number;
@@ -111,6 +339,8 @@ export function settleAFK({
   offline?: boolean;
   /** Earliest time the settlement may pay from (the server's last save). */
   since?: number;
+  /** The farm's id, for the reducers' PRNG (rewards and drops). */
+  farmId?: number;
 }): AFKSettlement {
   const afk = state.afk;
 
@@ -126,21 +356,59 @@ export function settleAFK({
   }
 
   const startSlot = Math.floor(lastTick / AFK_TICK_MS);
-  const experience = Math.min(
-    AFK_MAX_EXPERIENCE,
-    getCyclesExperience(startSlot, cycles),
-  );
 
-  if (experience <= 0) {
-    return { state, activity: null, experience: 0 };
+  let game = state;
+  let activity: AFKActivity | null = null;
+  let total = 0;
+  let worked = 0;
+  let i = 0;
+
+  while (i < cycles) {
+    // The cycle ends here: the work is done at its end, so a tree chopped
+    // this cycle has a recovery time that starts now, not an hour ago.
+    const at = lastTick + (i + 1) * AFK_TICK_MS;
+    const work = findAFKWork({ state: game, now: at });
+
+    if (work) {
+      try {
+        game = performAFKWork({ state: game, work, now: at, farmId });
+        activity = AFK_WORK_ACTIVITY[work.work];
+        total += activity.experience;
+        worked += 1;
+        i += 1;
+
+        continue;
+      } catch {
+        // The tool was spent by an earlier cycle, or the node was taken:
+        // practice the turn instead of failing the whole settlement.
+      }
+    }
+
+    // Nothing to work: practice these cycles until the first node can be
+    // worked again, instead of scanning every node of the farm 720 times.
+    const readyAt = nextAFKReadyAt({ state: game, now: at });
+    const skip =
+      readyAt === undefined
+        ? cycles - i
+        : Math.min(
+            cycles - i,
+            Math.max(1, Math.ceil((readyAt - at) / AFK_TICK_MS)),
+          );
+
+    for (let turn = 0; turn < skip; turn++) {
+      activity = activityAt(startSlot + i + turn);
+      total += activity.experience;
+    }
+
+    i += skip;
   }
 
-  const activity = activityAt(startSlot + cycles - 1);
+  const experience = Math.min(AFK_MAX_EXPERIENCE, total);
   const to = lastTick + cycles * AFK_TICK_MS;
+  const elapsed = Math.max(0, now - lastTick);
 
   // Only real time away is worth a report: a quick refresh (or relaunching
   // the app) still earns, it just doesn't interrupt the player to say so.
-  const elapsed = Math.max(0, now - lastTick);
   const report =
     offline && elapsed >= AFK_REPORT_MIN_MS
       ? {
@@ -149,20 +417,25 @@ export function settleAFK({
           experience,
           activities: cycles,
           capped,
+          worked,
         }
       : undefined;
 
-  const nextState = produce(state, (draft) => {
+  // Capped time is dropped, not banked: the next cycle starts from `now`.
+  const nextTick = capped ? now : to;
+  const task = planAFKTask({ state: game, now: nextTick });
+
+  const nextState = produce(game, (draft) => {
     draft.bumpkin.experience += experience;
     draft.afk = {
       enabled: true,
       startedAt: afk.startedAt,
-      // Capped time is dropped, not banked: the next cycle starts from `now`.
-      lastTick: capped ? now : to,
+      lastTick: nextTick,
       experience: (afk.experience ?? 0) + experience,
-      lastActivity: { ...activity, at: now },
+      lastActivity: activity ? { ...activity, at: now } : afk.lastActivity,
       // Keep a report the panel hasn't shown yet.
-      report: report ?? draft.afk?.report,
+      report: report ?? afk.report,
+      task,
     };
   });
 
