@@ -1,10 +1,7 @@
 import { CONFIG } from "lib/config";
 import { type BumpkinParts, tokenUriBuilder } from "lib/utils/tokenUriBuilder";
 
-const URL =
-  CONFIG.NETWORK === "mainnet"
-    ? "https://images.bumpkins.io/nfts"
-    : "https://testnet-images.bumpkins.io/nfts";
+const URL = CONFIG.BUMPKIN_IMAGE_URL;
 
 export const getBumpkinUrl = (equipped: BumpkinParts) => {
   const tokenUri = tokenUriBuilder(equipped);

@@ -5,7 +5,6 @@ import { Label } from "components/ui/Label";
 import { Modal } from "components/ui/Modal";
 import { Context, useGame } from "features/game/GameProvider";
 import { ITEM_DETAILS } from "features/game/types/images";
-import { CONFIG } from "lib/config";
 import { useAppTranslation } from "lib/i18n/useAppTranslations";
 import React, { useContext, useState } from "react";
 import flowerIcon from "assets/icons/flower_token.webp";
@@ -184,10 +183,8 @@ export const ReferralInfo: React.FC = () => {
   );
   const referredCount = referreesData?.data.referrees.length ?? 0;
 
-  const gameLink =
-    CONFIG.NETWORK === "mainnet"
-      ? "https://sunflower-land.com/play"
-      : "https://sunflower-land.com/testnet";
+  // Invite links must open whichever origin is serving this deployment.
+  const gameLink = window.location.origin;
   const referralCode = username ?? `${farmId}`;
   const referralLink = `${gameLink}/?ref=${referralCode}`;
   const copypaste = useSound("copypaste");

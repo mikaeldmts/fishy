@@ -23,10 +23,7 @@ interface Props {
   bumpkins: OnChainBumpkin[];
 }
 
-const baseUrl =
-  CONFIG.NETWORK === "mainnet"
-    ? `https://bumpkins.io/#/bumpkins`
-    : `https://testnet.bumpkins.io/#/bumpkins`;
+const baseUrl = CONFIG.BUMPKIN_MARKET_URL;
 
 const selectBuildings = (state: MachineState) => state.context.state.buildings;
 

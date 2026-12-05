@@ -49,16 +49,17 @@ const DOMAIN_MAP: Partial<Record<MinigameName, string>> = {
   "festival-of-colors-2025": "festival-of-colors",
   "halloween-2026-game-2": "halloween",
   "chaacs-temple": "chaacs-temple.minigames",
-  /** Host: `https://chicken-rescue-v2.minigames.sunflower-land.com` */
   "chicken-rescue-v2": "chicken-rescue-v2.minigames",
 };
 
 /**
  * Iframe base URL resolution:
- * 1. `iframeBaseUrl` when set (e.g. player economy dashboard → `*.economies.sunflower-land.com`).
+ * 1. `iframeBaseUrl` when set (e.g. a player economy dashboard subdomain).
  * 2. `VITE_PORTAL_GAME_URL` when set (local / override).
  * 3. `apiPlayUrl` from the minigame session API when provided.
- * 4. `DOMAIN_MAP` / default `https://{portalName}.sunflower-land.com`.
+ * 4. `DOMAIN_MAP` under `VITE_PORTAL_DOMAIN`, the portal host for this
+ *    deployment. There is no default host: an unconfigured portal fails to
+ *    open rather than loading a minigame from somebody else's server.
  */
 function resolveMinigameIframeBaseUrl(
   portalName: MinigameName,
@@ -80,8 +81,13 @@ function resolveMinigameIframeBaseUrl(
     return fromApi.replace(/\/$/, "");
   }
 
+  const host = CONFIG.PORTAL_DOMAIN;
+  if (!host) {
+    throw new Error(`No portal host configured for ${portalName}`);
+  }
+
   const slug = DOMAIN_MAP[portalName] ?? portalName;
-  return `https://${slug}.sunflower-land.com`;
+  return `${host}/${slug}`;
 }
 
 interface Props {

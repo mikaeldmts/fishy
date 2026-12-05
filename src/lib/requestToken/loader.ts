@@ -49,16 +49,14 @@ type TokenGlue = TokenModule & {
 };
 
 /**
- * Always the deployed module — including in local development, so there is
- * only ever one artifact in play and it is the one production runs.
- *
- * In production this is same-origin with the game (/play, /testnet, /pwa),
- * so nothing extra is needed. From localhost it is cross-origin: the fetch
- * only succeeds if the bucket allows that origin, and if it doesn't the
- * layer simply stays off (see initRequestTokens) — which is harmless while
- * REQUEST_TOKENS_MODE is "log".
+ * Where this deployment serves the module. Defaults to the same origin
+ * (`/wasm`), which is where a deploy of this repo puts it; set
+ * `VITE_SIGNER_URL` only when it is hosted somewhere else that belongs to us.
+ * If the fetch fails the layer simply stays off (see initRequestTokens) —
+ * which is harmless while REQUEST_TOKENS_MODE is "log".
  */
-export const SIGNER_URL = "https://sunflower-land.com/wasm";
+export const SIGNER_URL =
+  (import.meta.env.VITE_SIGNER_URL as string) || "/wasm";
 
 /** Which step of the load threw — the JS glue import, or WASM start-up. */
 export type SignerLoadStage = "import" | "init";

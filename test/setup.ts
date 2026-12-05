@@ -60,7 +60,7 @@ const SESSION_CONTRACT = process.env.VITE_SESSION_CONTRACT;
 const TOKEN_CONTRACT = process.env.VITE_TOKEN_CONTRACT;
 const FIREBASE_VAPID_KEY = "test";
 const FIREBASE_API_KEY = "test";
-const FIREBASE_MESSAGING_SENDER_ID = "test";
+const FIREBASE_SENDERID = "test";
 const FIREBASE_APP_ID = "test";
 
 export const configMock = jest.fn(() => ({
@@ -77,7 +77,7 @@ export const configMock = jest.fn(() => ({
     TOKEN_CONTRACT,
     FIREBASE_VAPID_KEY,
     FIREBASE_API_KEY,
-    FIREBASE_MESSAGING_SENDER_ID,
+    FIREBASE_SENDERID,
     FIREBASE_APP_ID,
   },
 }));
@@ -98,7 +98,7 @@ jest.mock("lib/config", () => ({
     TOKEN_CONTRACT,
     FIREBASE_VAPID_KEY,
     FIREBASE_API_KEY,
-    FIREBASE_MESSAGING_SENDER_ID,
+    FIREBASE_SENDERID,
     FIREBASE_APP_ID,
   },
 }));

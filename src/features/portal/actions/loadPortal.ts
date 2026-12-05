@@ -15,19 +15,8 @@ export const getJwt = () => {
   return code ?? "";
 };
 
-export const getUrl = () => {
-  const network = new URLSearchParams(window.location.search).get("network");
-
-  if (network && network === "mainnet") {
-    return "https://api.sunflower-land.com";
-  }
-
-  if (network) {
-    return "https://api-dev.sunflower-land.com";
-  }
-
-  return CONFIG.API_URL;
-};
+// Portals always talk to this deployment's own API; no other host is used.
+export const getUrl = () => CONFIG.API_URL;
 
 export const getLanguage = () => {
   const language = new URLSearchParams(window.location.search).get("language");

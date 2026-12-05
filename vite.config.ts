@@ -201,6 +201,9 @@ export default defineConfig(() => {
             .filter(Boolean),
         }
       : undefined,
+    // Firebase config is stored without the VITE_ prefix, so expose it too.
+    // Everything else still needs VITE_ to reach the client bundle.
+    envPrefix: ["VITE_", "FIREBASE_"],
     base: "./",
     build: {
       chunkSizeWarningLimit: 1000,

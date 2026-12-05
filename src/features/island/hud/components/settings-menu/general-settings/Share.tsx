@@ -5,7 +5,6 @@ import { Button } from "components/ui/Button";
 import farmImg from "assets/brand/nft.png";
 import { CopyField } from "components/ui/CopyField";
 import { useAppTranslation } from "lib/i18n/useAppTranslations";
-import { CONFIG } from "lib/config";
 import { Context as GameContext } from "features/game/GameProvider";
 
 export const Share: React.FC = () => {
@@ -14,16 +13,14 @@ export const Share: React.FC = () => {
   const farmId = gameService
     .getSnapshot()
     ?.context?.farmId.toString() as string;
-  const farmUrl =
-    CONFIG.NETWORK === "amoy"
-      ? `https://sunflower-land.com/testnet/#/visit/${farmId}`
-      : `https://sunflower-land.com/play/#/visit/${farmId}`;
+  // Shared links point at whichever origin is serving this deployment.
+  const farmUrl = `${window.location.origin}/#/visit/${farmId}`;
 
   const handleTweetClick = () => {
     window.open(
       `https://twitter.com/intent/tweet?text=Visit My Sunflower Land Farm \uD83D\uDC47\n${encodeURIComponent(
         farmUrl,
-      )}&ref_src=https://sunflower-land.com`,
+      )}`,
       "_blank",
     );
   };

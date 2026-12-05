@@ -9,6 +9,9 @@ const POLYGON_CHAIN_ID = NETWORK === "mainnet" ? 137 : 80002;
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 const ROOM_URL = import.meta.env.VITE_ROOM_URL;
 
+/** Asset hosts are configured per deployment; no host is assumed. */
+const trimTrailingSlash = (url?: string) => (url ?? "").replace(/\/$/, "");
+
 const WISHING_WELL_CONTRACT = import.meta.env.VITE_WISHING_WELL_CONTRACT;
 const ACCOUNT_MINTER_CONTRACT = import.meta.env.VITE_ACCOUNT_MINTER_CONTRACT;
 const FARM_CONTRACT = import.meta.env.VITE_FARM_CONTRACT;
@@ -53,11 +56,12 @@ const BUD_CONTRACT = import.meta.env.VITE_BUD_CONTRACT as string;
 const SEAL_CONTRACT = import.meta.env.VITE_SEAL_CONTRACT as string;
 const ALCHEMY_RPC = import.meta.env.VITE_ALCHEMY_RPC as string;
 const ALCHEMY_KEY = import.meta.env.VITE_ALCHEMY_KEY as string;
-// Public CDN for the SUNNYSIDE art. Falls back to the hosted testnet assets so
-// images render in local and Vercel builds that don't set the env var.
-const PROTECTED_IMAGE_URL =
-  (import.meta.env.VITE_PRIVATE_IMAGE_URL as string) ||
-  "https://sunflower-land.com/testnet-assets";
+// Public CDN for the SUNNYSIDE art. This deployment's own host only: when the
+// variable is unset, paths resolve against the app's own origin, so a build can
+// never quietly pull art from somebody else's server.
+const PROTECTED_IMAGE_URL = trimTrailingSlash(
+  import.meta.env.VITE_PRIVATE_IMAGE_URL as string,
+);
 const POKO_API_KEY = import.meta.env.VITE_POKO_API_KEY as string;
 const POKO_DIRECT_CHECKOUT_API_KEY = import.meta.env
   .VITE_POKO_DIRECT_CHECKOUT_API_KEY as string;
@@ -90,13 +94,37 @@ const DEQUIPPER_CONTRACT = import.meta.env.VITE_DEQUIPPER_CONTRACT as string;
 const SEQUENCE_ACCESS_KEY = import.meta.env.VITE_SEQUENCE_ACCESS_KEY as string;
 
 const PORTAL_URL = import.meta.env.VITE_ROOM_URL;
-// Renderer for Bumpkin skins (idle/walking sheets and portraits). Without it
-// every outfit URL becomes "undefined/...", so players and NPCs stay as the
-// grey silhouette. Falls back to the testnet renderer used by the preview
-// builds, matching the PROTECTED_IMAGE_URL fallback above.
-const ANIMATION_URL =
-  (import.meta.env.VITE_ANIMATION_URL as string) ||
-  "https://animations-dev.sunflower-land.com";
+// Renderer for Bumpkin skins (idle/walking sheets and portraits), served by
+// this deployment. Empty means same-origin paths; it never points elsewhere.
+const ANIMATION_URL = trimTrailingSlash(
+  import.meta.env.VITE_ANIMATION_URL as string,
+);
+
+// Signed-request WASM signer, Bud NFT art and the portal minigame host are all
+// served by this deployment. `/wasm` is same-origin; the other two are empty
+// until a host is configured, rather than defaulting to another server.
+const SIGNER_URL = trimTrailingSlash(
+  (import.meta.env.VITE_SIGNER_URL as string) || "/wasm",
+);
+const BUD_IMAGE_URL = trimTrailingSlash(
+  import.meta.env.VITE_BUD_IMAGE_URL as string,
+);
+const PORTAL_DOMAIN = trimTrailingSlash(
+  import.meta.env.VITE_PORTAL_DOMAIN as string,
+);
+
+// Bumpkin thumbnails and the Bumpkin marketplace page belong to this
+// deployment too; when unset, both resolve against the app's own origin.
+const BUMPKIN_IMAGE_URL =
+  trimTrailingSlash(import.meta.env.VITE_BUMPKIN_IMAGE_URL as string) ||
+  "/bumpkins";
+const BUMPKIN_MARKET_URL =
+  trimTrailingSlash(import.meta.env.VITE_BUMPKIN_MARKET_URL as string) ||
+  "/bumpkins";
+
+// Status banner, served as a plain text file by this deployment.
+const SYSTEM_MESSAGE_URL =
+  (import.meta.env.VITE_SYSTEM_MESSAGE_URL as string) || "/system-message.txt";
 
 const WITHDRAW_SFL_CONTRACT = import.meta.env
   .VITE_WITHDRAW_SFL_CONTRACT as string;
@@ -184,6 +212,12 @@ export const CONFIG = {
   SEQUENCE_ACCESS_KEY,
   PORTAL_URL,
   ANIMATION_URL,
+  SIGNER_URL,
+  BUD_IMAGE_URL,
+  PORTAL_DOMAIN,
+  BUMPKIN_IMAGE_URL,
+  BUMPKIN_MARKET_URL,
+  SYSTEM_MESSAGE_URL,
   USDC_CONTRACT,
   FIREBASE_VAPID_KEY,
   FIREBASE_API_KEY,

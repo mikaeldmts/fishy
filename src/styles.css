@@ -161,37 +161,37 @@
 
 @font-face {
   font-family: "Teeny";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/Teeny.otf");
+  src: url("/fonts/Teeny.otf");
 }
 
 @font-face {
   font-family: "Basic";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/Hint.ttf");
+  src: url("/fonts/Hint.ttf");
 }
 
 @font-face {
   font-family: "BasicVi";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/HintVi.ttf");
+  src: url("/fonts/HintVi.ttf");
 }
 
 @font-face {
   font-family: "Secondary";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/Secondary.ttf");
+  src: url("/fonts/Secondary.ttf");
 }
 
 @font-face {
   font-family: "Born2bSporty";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/Born2bSportyFS.otf");
+  src: url("/fonts/Born2bSportyFS.otf");
 }
 
 @font-face {
   font-family: "Basis33";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/basis33.ttf");
+  src: url("/fonts/basis33.ttf");
 }
 
 @font-face {
   font-family: "Ark";
-  src: url("https://sunflower-land.com/testnet-assets/fonts/ark-pixel-zh_cn.ttf");
+  src: url("/fonts/ark-pixel-zh_cn.ttf");
 }
 
 html {
@@ -1026,7 +1026,7 @@ img {
   top: 0;
   width: 100%;
   height: 100%;
-  background-image: url("https://sunflower-land.com/testnet-assets/ui/brown_wall.webp");
+  background-image: url("/ui/brown_wall.webp");
   background-repeat: repeat;
   background-size: calc(22px * 2.625);
   /* background-position: 50% 0; */

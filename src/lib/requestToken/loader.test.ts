@@ -4,8 +4,8 @@ import type { LoaderDeps } from "./loader";
 const load = () => require("./loader") as typeof import("./loader");
 /* eslint-enable @typescript-eslint/no-require-imports, @typescript-eslint/consistent-type-imports */
 
-const GLUE_URL = "https://sunflower-land.com/wasm/request_token.js";
-const WASM_URL = "https://sunflower-land.com/wasm/request_token_bg.wasm";
+const GLUE_URL = "/wasm/request_token.js";
+const WASM_URL = "/wasm/request_token_bg.wasm";
 
 const bytes = new ArrayBuffer(8);
 

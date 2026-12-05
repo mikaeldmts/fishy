@@ -3,7 +3,7 @@ import { fetchWithRetry } from "lib/fetchWithRetry";
 import { ERRORS } from "lib/errors";
 import { type BumpkinParts, tokenUriBuilder } from "lib/utils/tokenUriBuilder";
 
-const API_URL = CONFIG.API_URL ?? "https://api-dev.sunflower-land.com";
+const API_URL = CONFIG.API_URL;
 
 type Request = {
   parts: BumpkinParts;
@@ -45,10 +45,7 @@ export async function buildImageRequest({ fileName }: { fileName: string }) {
   return data.image;
 }
 
-const URL =
-  CONFIG.NETWORK === "mainnet"
-    ? "https://images.bumpkins.io/nfts"
-    : "https://testnet-images.bumpkins.io/nfts";
+const URL = CONFIG.BUMPKIN_IMAGE_URL;
 
 export async function buildImage(request: Request): Promise<string> {
   const tokenUri = tokenUriBuilder(request.parts);

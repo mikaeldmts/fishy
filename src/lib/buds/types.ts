@@ -275,11 +275,7 @@ export const getBudImage = (
   budId: number,
   size: "small" | "large" = "large",
 ) => {
-  const budImageDomain = CONFIG.NETWORK === "mainnet" ? "buds" : "testnet-buds";
+  const folder = size === "small" ? "small-nfts" : "images";
 
-  if (size === "small") {
-    return `https://${budImageDomain}.sunflower-land.com/small-nfts/${budId}.webp`;
-  }
-
-  return `https://${budImageDomain}.sunflower-land.com/images/${budId}.webp`;
+  return `${CONFIG.BUD_IMAGE_URL}/${folder}/${budId}.webp`;
 };

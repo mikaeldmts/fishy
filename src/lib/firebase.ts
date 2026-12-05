@@ -1,13 +1,23 @@
 import { initializeApp } from "firebase/app";
 
+// Firebase web config identifies the project; it does not authorise anything,
+// so it is safe in the client bundle. It is read from the environment so this
+// deployment talks to its own project (and its own Realtime Database) instead
+// of a config baked into the source.
+//
+// These variables are stored without a VITE_ prefix, so `vite.config.ts` adds
+// FIREBASE_ to `envPrefix` — without that Vite never inlines them.
+const env = import.meta.env;
+
 const firebaseConfig = {
-  apiKey: "AIzaSyCozYr5S8ahU0WSoTS13ctjtFrleD5rZB8",
-  authDomain: "sunflower-land.firebaseapp.com",
-  projectId: "sunflower-land",
-  storageBucket: "sunflower-land.appspot.com",
-  messagingSenderId: "1061537811936",
-  appId: "1:1061537811936:web:4357cbb765c9c990f66f85",
-  measurementId: "G-EM6CNBH1F8",
+  apiKey: env.FIREBASE_API_KEY,
+  authDomain: env.FIREBASE_AUTHDOMAIN,
+  databaseURL: env.FIREBASE_DATABASEURL,
+  projectId: env.FIREBASE_PROJECTID,
+  storageBucket: env.FIREBASE_STORAGEBUCKET,
+  messagingSenderId: env.FIREBASE_SENDERID,
+  appId: env.FIREBASE_APPID,
+  measurementId: env.FIREBASE_MEASUREMENTID,
 };
 
 export const app = initializeApp(firebaseConfig);

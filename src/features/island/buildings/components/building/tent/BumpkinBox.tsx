@@ -13,10 +13,7 @@ interface BumpkinBoxProps {
 
 const INNER_CANVAS_WIDTH = 20;
 
-const URL =
-  CONFIG.NETWORK === "mainnet"
-    ? "https://images.bumpkins.io/nfts"
-    : "https://testnet-images.bumpkins.io/nfts";
+const URL = CONFIG.BUMPKIN_IMAGE_URL;
 
 export const BumpkinBox = ({
   bumpkin,

@@ -256,7 +256,7 @@ const getCalendarUrl = (drop: Auction, title: string) => {
     title,
     startAt: drop.startAt,
     endAt: drop.endAt,
-    details: "https://sunflower-land.com/play/",
+    details: `${window.location.origin}/`,
   };
 
   if (isAndroid) {
