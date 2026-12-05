@@ -127,6 +127,11 @@ const GameOptions: React.FC<ContentComponentProps> = ({ onSubMenuClick }) => {
       onClick: () => onSubMenuClick("preferences"),
     },
     {
+      id: "afk",
+      content: <span>{t("afk.title")}</span>,
+      onClick: () => onSubMenuClick("afk"),
+    },
+    {
       id: "plaza",
       content: <span>{t("gameOptions.plazaSettings")}</span>,
       onClick: () => onSubMenuClick("plaza"),
@@ -476,7 +481,7 @@ export const SETTING_MENUS: Record<SettingMenuId, SettingMenu> = {
   },
   afk: {
     title: translate("afk.title"),
-    parent: "preferences",
+    parent: "main",
     content: AFKSettings,
   },
 

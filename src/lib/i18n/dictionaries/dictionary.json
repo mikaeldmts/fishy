@@ -281,6 +281,8 @@
   "afk.toggle": "AFK mode",
   "afk.badge": "AFK",
   "afk.stop": "Stop",
+  "afk.hud.enable": "Turn on: your Bumpkin levels up while you are away.",
+  "afk.hud.next": "Next: {{activity}} in {{time}}",
   "afk.session": "This session: {{experience}} XP",
   "afk.since": "Running since {{time}}",
   "afk.rate": "One activity per minute: +{{experience}} XP every {{minutes}} minutes.",

@@ -1,23 +1,30 @@
 import React, { useContext, useEffect, useState } from "react";
 import { useSelector } from "@xstate/react";
 
+import { SUNNYSIDE } from "assets/sunnyside";
 import { ButtonPanel } from "components/ui/Panel";
 import { Context } from "features/game/GameProvider";
-import { formatAFKDuration } from "features/game/lib/afk";
+import { PIXEL_SCALE } from "features/game/lib/constants";
+import { activityAt, formatAFKDuration } from "features/game/lib/afk";
 import type { MachineState } from "features/game/lib/gameMachine";
-import { AFK_ACTIVITY_ICONS, type AFKState } from "features/game/types/afk";
+import {
+  AFK_ACTIVITY_ICONS,
+  AFK_TICK_MS,
+  type AFKState,
+} from "features/game/types/afk";
 import { useAppTranslation } from "lib/i18n/useAppTranslations";
+import { formatNumber } from "lib/utils/formatNumber";
+import { useNow } from "lib/utils/hooks/useNow";
+import { secondsToString } from "lib/utils/time";
 
 const _afk = (state: MachineState): AFKState | undefined =>
   state.context.state.afk;
 
-/** How often the HUD nudges the routine. It only pays whole cycles. */
-const POLL_MS = 15_000;
-
 /**
- * Shows the AFK routine while it runs and keeps it ticking: the poll is only a
- * nudge, the settlement pays every whole cycle that is due since the last one,
- * so a slow or throttled tab never changes what the player earns.
+ * The AFK routine in the HUD: one tap switches it on while it is off, and
+ * while it runs it shows the session, the activity in progress and the
+ * countdown to the next one. A due cycle is settled as soon as its minute
+ * ends, so the countdown never parks on zero waiting for the next poll.
  */
 export const AFKWidget: React.FC = () => {
   const { gameService } = useContext(Context);
@@ -25,44 +32,37 @@ export const AFKWidget: React.FC = () => {
   const afk = useSelector(gameService, _afk);
 
   const enabled = !!afk?.enabled;
-  const startedAt = afk?.startedAt;
-  const lastActivity = afk?.lastActivity;
 
-  const [sessionMs, setSessionMs] = useState(0);
+  // Only the running routine needs a clock, and only the elapsed time is read:
+  // everything shown is derived from state the machine owns.
+  const now = useNow({ live: enabled, intervalMs: 1000 });
+
   const [flash, setFlash] = useState<string | null>(null);
 
+  const startedAt = afk?.startedAt;
+  const lastActivity = afk?.lastActivity;
+  const lastTick = afk?.lastTick;
+  const nextTickAt =
+    lastTick !== undefined ? lastTick + AFK_TICK_MS : undefined;
+  const due = enabled && nextTickAt !== undefined && now >= nextTickAt;
+
+  // A whole cycle is paid the second it is due, so the countdown and the gain
+  // arrive together instead of up to a poll later.
   useEffect(() => {
-    if (!enabled || !startedAt) {
-      const reset = window.setTimeout(() => {
-        setSessionMs(0);
-        setFlash(null);
-      }, 0);
+    if (!due) return;
 
-      return () => window.clearTimeout(reset);
-    }
-
-    const refresh = () => setSessionMs(Date.now() - startedAt);
-
-    // Deferred, so the first read happens after the effect body.
-    const first = window.setTimeout(refresh, 0);
-    const clock = window.setInterval(refresh, 30_000);
-    const poll = window.setInterval(() => {
-      gameService.send({ type: "afk.ticked" });
-    }, POLL_MS);
-
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(clock);
-      window.clearInterval(poll);
-    };
-  }, [enabled, startedAt, gameService]);
+    gameService.send({ type: "afk.ticked" });
+  }, [due, gameService, nextTickAt]);
 
   // Flash the experience of each completed cycle.
   useEffect(() => {
     if (!lastActivity) return;
 
     const show = window.setTimeout(
-      () => setFlash(`+${lastActivity.experience} XP`),
+      () =>
+        setFlash(
+          `+${formatNumber(lastActivity.experience, { decimalPlaces: 0 })} XP`,
+        ),
       0,
     );
     const hide = window.setTimeout(() => setFlash(null), 4_000);
@@ -73,9 +73,32 @@ export const AFKWidget: React.FC = () => {
     };
   }, [lastActivity]);
 
-  if (!enabled || !afk) return null;
+  if (!enabled || !afk) {
+    return (
+      <ButtonPanel
+        onClick={() => gameService.send({ type: "afk.toggled", enabled: true })}
+        className="flex items-center space-x-2 px-2 py-1"
+      >
+        <img
+          src={SUNNYSIDE.icons.sleeping}
+          style={{ width: `${PIXEL_SCALE * 9}px` }}
+          alt=""
+        />
+        <div className="flex flex-col items-start">
+          <span className="text-xs">{t("afk.title")}</span>
+          <span className="text-xxs leading-tight">{t("afk.hud.enable")}</span>
+        </div>
+      </ButtonPanel>
+    );
+  }
 
-  const icon = lastActivity ? AFK_ACTIVITY_ICONS[lastActivity.name] : "🌾";
+  const upcoming = activityAt(Math.floor((lastTick ?? now) / AFK_TICK_MS));
+  const icon = lastActivity
+    ? AFK_ACTIVITY_ICONS[lastActivity.name]
+    : AFK_ACTIVITY_ICONS[upcoming.name];
+  const secondsLeft = nextTickAt
+    ? Math.max(0, Math.ceil((nextTickAt - now) / 1000))
+    : 0;
 
   return (
     <ButtonPanel className="flex items-center space-x-2 px-2 py-1">
@@ -87,20 +110,31 @@ export const AFKWidget: React.FC = () => {
         <span className="text-base leading-none">{icon}</span>
       </span>
 
-      <div className="flex flex-col">
+      <div className="flex flex-col items-start">
         <span className="text-xs">{t("afk.badge")}</span>
-        <span className="text-[10px] leading-tight">
-          {formatAFKDuration(sessionMs)}
+        <span className="text-xxs leading-tight">
+          {startedAt
+            ? formatAFKDuration(now - startedAt)
+            : formatAFKDuration(0)}
           {" · "}
-          {afk.experience}
+          {formatNumber(afk.experience, { decimalPlaces: 0 })}
           {" XP"}
+        </span>
+        <span className="text-xxs leading-tight">
+          {t("afk.hud.next", {
+            activity: t(`afk.activities.${upcoming.name}`),
+            time: secondsToString(secondsLeft, {
+              length: "short",
+              isShortFormat: true,
+            }),
+          })}
         </span>
       </div>
 
       <div className="flex flex-col items-end">
-        <span className="text-[10px] text-green-600 h-3">{flash ?? ""}</span>
+        <span className="text-xxs text-green-600 h-3">{flash ?? ""}</span>
         <span
-          className="text-[10px] underline cursor-pointer"
+          className="text-xxs underline cursor-pointer"
           onClick={() =>
             gameService.send({ type: "afk.toggled", enabled: false })
           }

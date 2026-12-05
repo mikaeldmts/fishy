@@ -5570,6 +5570,8 @@
   "afk.toggle": "Modo AFK",
   "afk.badge": "AFK",
   "afk.stop": "Parar",
+  "afk.hud.enable": "Ativar: seu Bonequinho upa enquanto você está fora.",
+  "afk.hud.next": "Próximo: {{activity}} em {{time}}",
   "afk.session": "Nesta sessão: {{experience}} XP",
   "afk.since": "Ativo desde {{time}}",
   "afk.rate": "Uma atividade por minuto: +{{experience}} XP a cada {{minutes}} minutos.",

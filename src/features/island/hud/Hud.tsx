@@ -146,7 +146,7 @@ const HudComponent: React.FC<{
         <StreamCountdown />
         <AuctionCountdown />
         <VIPExpiryWidget />
-        <AFKWidget />
+        {!isTutorial && <AFKWidget />}
       </div>
 
       {/* Right side of the HUD */}
