@@ -42,6 +42,7 @@ export const AFKSettings: React.FC = () => {
   return (
     <div className="flex flex-col gap-2 p-2">
       <p className="text-sm">{t("afk.description")}</p>
+      <p className="text-xs">{t("afk.costs")}</p>
 
       <Switch
         checked={enabled}

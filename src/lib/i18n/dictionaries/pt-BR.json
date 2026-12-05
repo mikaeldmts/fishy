@@ -5567,6 +5567,7 @@
   "node.tree": "Árvore",
   "afk.title": "Modo AFK",
   "afk.description": "Seu Bonequinho continua trabalhando na fazenda enquanto você está fora: anda até uma planta pronta, uma árvore crescida ou uma pedra recuperada e colhe, corta ou minera, ganhando experiência e o mesmo rendimento que você ganharia. Não precisa mais ficar online para upar.",
+  "afk.costs": "A rotina gasta itens do seu inventário: um Machado por árvore cortada, uma Picareta por pedra minerada e uma semente para replantar cada colheita.",
   "afk.toggle": "Modo AFK",
   "afk.badge": "AFK",
   "afk.stop": "Parar",

@@ -278,6 +278,7 @@
   "auction.const.soon": "This feature is coming soon.",
   "afk.title": "AFK mode",
   "afk.description": "Your Bumpkin keeps working the farm while you are away: it walks to a ready crop, a grown tree or a recovered rock and harvests, chops or mines it, earning experience and the same yield you would get. You no longer need to stay online to level up.",
+  "afk.costs": "The routine spends items from your inventory: an Axe for each tree it chops, a Pickaxe for each rock it mines, and a seed to replant every crop it harvests.",
   "afk.toggle": "AFK mode",
   "afk.badge": "AFK",
   "afk.stop": "Stop",

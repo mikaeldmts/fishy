@@ -214,6 +214,27 @@ describe("afk", () => {
     expect(settled.activity?.name).toBe("harvest");
   });
 
+  it("never chops a special tree, even when it is ready", () => {
+    const state = startAFK({
+      state: {
+        ...INITIAL_FARM,
+        // One Ancient Tree standing and ready: the routine must leave it be.
+        trees: { 1: { ...INITIAL_FARM.trees[1], name: "Ancient Tree" } },
+        inventory: { ...INITIAL_FARM.inventory, Axe: new Decimal(2) },
+      },
+      now: NOW,
+    });
+
+    const settled = settleAFK({ state, now: NOW + AFK_TICK_MS, farmId: 1 });
+
+    // The tree stands, the axe is untouched and the Bumpkin only practices.
+    expect(settled.state.trees[1]?.wood.choppedAt).toBe(0);
+    expect(settled.state.inventory.Axe?.toNumber()).toBe(2);
+    expect(settled.activity?.name).not.toBe("chop");
+    // It is not the job of the next cycle either, so the Bumpkin strolls.
+    expect(settled.state.afk?.task?.work).toBeUndefined();
+  });
+
   it("works a tree again only once it grows back", () => {
     const state = startAFK({
       state: {

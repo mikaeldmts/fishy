@@ -17,7 +17,7 @@ import {
 } from "../types/afk";
 import { CROPS, type CropName } from "../types/crops";
 import { SEEDS, type SeedName } from "../types/seeds";
-import type { GameState } from "../types/game";
+import type { GameState, Tree } from "../types/game";
 import { canChop, chop, getTreeReadyAt } from "../events/landExpansion/chop";
 import {
   getCropReadyAt,
@@ -81,10 +81,19 @@ export type AFKWorkTarget = {
 };
 
 /**
+ * The routine only chops plain trees. Forged and special trees (Ancient,
+ * Sacred, a Money Tree and any other named tree) are left standing: they are
+ * rare, and an automatic cycle must not spend one behind the player's back.
+ */
+export const isAFKChoppableTree = (tree: Tree): boolean =>
+  !tree.name || tree.name === "Tree";
+
+/**
  * The first job a player would do on the farm right now: harvest a ready
  * crop, chop a grown tree or mine a recovered rock, in that order (the free
  * work first). Only work the farm can pay for: a chop needs an axe and a mine
- * needs a pickaxe, exactly like the player's own.
+ * needs a pickaxe, exactly like the player's own. Forged and special trees
+ * are never chopped by the routine.
  */
 export const findAFKWork = ({
   state,
@@ -110,6 +119,7 @@ export const findAFKWork = ({
   if ((state.inventory.Axe ?? new Decimal(0)).gte(1)) {
     for (const [index, tree] of Object.entries(state.trees)) {
       if (tree.x === undefined || tree.y === undefined) continue;
+      if (!isAFKChoppableTree(tree)) continue;
       if (!canChop(tree, state, now)) continue;
 
       return { work: "chop", index, coordinates: { x: tree.x, y: tree.y } };
@@ -182,6 +192,7 @@ export const nextAFKReadyAt = ({
   if ((state.inventory.Axe ?? new Decimal(0)).gte(1)) {
     for (const tree of Object.values(state.trees)) {
       if (tree.x === undefined || tree.y === undefined) continue;
+      if (!isAFKChoppableTree(tree)) continue;
 
       times.push(getTreeReadyAt(tree, state));
     }

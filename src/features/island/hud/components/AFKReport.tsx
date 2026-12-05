@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { useSelector } from "@xstate/react";
 
 import { Button } from "components/ui/Button";
@@ -28,9 +28,18 @@ export const AFKReportModal: React.FC = () => {
   const { t } = useAppTranslation();
   const report = useSelector(gameService, _report);
 
-  const dismiss = () => gameService.send({ type: "afk.reportSeen" });
+  // The panel must always close on the tap, even when the machine is in a
+  // state that does not apply game events (the farm keeps rendering the HUD
+  // through saving, notifying and refreshing). The event still marks the
+  // report as seen in the farm, so it does not come back on the next load.
+  const [dismissed, setDismissed] = useState(false);
 
-  if (!report || report.seen) return null;
+  const dismiss = () => {
+    setDismissed(true);
+    gameService.send({ type: "afk.reportSeen" });
+  };
+
+  if (!report || report.seen || dismissed) return null;
 
   const duration = formatAFKDuration(report.to - report.from);
 
