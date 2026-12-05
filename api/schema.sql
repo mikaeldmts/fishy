@@ -2,9 +2,15 @@
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
+  -- Lower-cased username, so login and registration match on an index instead
+  -- of scanning the table with lower(username) = lower($1).
+  username_lower TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx
+  ON users (username_lower);
 
 CREATE TABLE IF NOT EXISTS farms (
   id SERIAL PRIMARY KEY,

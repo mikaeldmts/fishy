@@ -27,7 +27,11 @@ export default async function handler(req: any, res: any) {
     await ensureSchema();
     const pool = getPool();
 
-    const existing = await pool.query("SELECT 1 FROM users WHERE lower(username) = lower($1)", [name]);
+    // Matched on the indexed username_lower column, not lower(username).
+    const existing = await pool.query(
+      "SELECT 1 FROM users WHERE username_lower = lower($1)",
+      [name],
+    );
     if (existing.rowCount) {
       res.status(409).json({ errorCode: "USERNAME_TAKEN" });
       return;

@@ -137,7 +137,11 @@ export const authMachine = createMachine(
           {
             target: "authorised",
             cond: () => !!getToken(),
-            actions: ["assignWeb2Token", "saveToken", "setShowPWAInstallPrompt"],
+            actions: [
+              "assignWeb2Token",
+              "saveToken",
+              "setShowPWAInstallPrompt",
+            ],
           },
           {
             target: "welcome",

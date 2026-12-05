@@ -51,7 +51,9 @@ const Login: React.FC<{ screen: "signin" | "signup" }> = ({ screen }) => {
   return (
     <form className="flex flex-col p-1" onSubmit={submit}>
       <p className="text-sm mb-2">
-        {screen === "signin" ? t("login.title.signIn") : t("login.title.signUp")}
+        {screen === "signin"
+          ? t("login.title.signIn")
+          : t("login.title.signUp")}
       </p>
 
       <label className="text-xs mb-1" htmlFor="login-username">
@@ -84,7 +86,9 @@ const Login: React.FC<{ screen: "signin" | "signup" }> = ({ screen }) => {
       )}
 
       <Button className="mt-3" type="submit" disabled={!canSubmit}>
-        {screen === "signin" ? t("login.submit.signIn") : t("login.submit.signUp")}
+        {screen === "signin"
+          ? t("login.submit.signIn")
+          : t("login.submit.signUp")}
       </Button>
 
       <div className="flex justify-between my-1 items-center mt-2">

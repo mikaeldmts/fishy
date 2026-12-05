@@ -7,9 +7,23 @@ export type SessionPayload = {
   farmId?: number;
 };
 
-const secret = new TextEncoder().encode(
-  process.env.AUTH_SECRET ?? "sunflower-land-web2-dev-secret",
-);
+/**
+ * The signing secret. `AUTH_SECRET` is required wherever the app is deployed:
+ * a fallback baked into the source is public, so anyone could sign their own
+ * session for any farm. The fallback only exists for local development.
+ */
+const secret = (() => {
+  const value = process.env.AUTH_SECRET;
+  if (value) return new TextEncoder().encode(value);
+
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+    throw new Error(
+      "AUTH_SECRET is not configured: refusing to sign sessions with the public development secret",
+    );
+  }
+
+  return new TextEncoder().encode("sunflower-land-web2-dev-secret");
+})();
 
 export const hashPassword = (password: string) => bcrypt.hash(password, 10);
 

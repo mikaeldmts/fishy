@@ -7,7 +7,8 @@
  * `wallet.<something>()` still type-check; each of them is never reached in
  * this build.
  */
-export const WEB2_UNAVAILABLE = "Esta funcionalidade não está disponível na versão Web2.";
+export const WEB2_UNAVAILABLE =
+  "Esta funcionalidade não está disponível na versão Web2.";
 
 export class Wallet {
   [key: string]: any;

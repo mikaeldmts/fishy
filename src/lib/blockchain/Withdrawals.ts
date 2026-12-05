@@ -8,22 +8,32 @@ export type WithdrawBudsParams = Record<string, any>;
 export type WithdrawPetsParams = Record<string, any>;
 export type WithdrawFlowerParams = Record<string, any>;
 
-export async function withdrawItemsTransaction(..._args: any[]): Promise<string> {
+export async function withdrawItemsTransaction(
+  ..._args: any[]
+): Promise<string> {
   throw new Error(WEB2_UNAVAILABLE);
 }
 
-export async function withdrawWearablesTransaction(..._args: any[]): Promise<string> {
+export async function withdrawWearablesTransaction(
+  ..._args: any[]
+): Promise<string> {
   throw new Error(WEB2_UNAVAILABLE);
 }
 
-export async function withdrawBudsTransaction(..._args: any[]): Promise<string> {
+export async function withdrawBudsTransaction(
+  ..._args: any[]
+): Promise<string> {
   throw new Error(WEB2_UNAVAILABLE);
 }
 
-export async function withdrawPetsTransaction(..._args: any[]): Promise<string> {
+export async function withdrawPetsTransaction(
+  ..._args: any[]
+): Promise<string> {
   throw new Error(WEB2_UNAVAILABLE);
 }
 
-export async function withdrawFlowerTransaction(..._args: any[]): Promise<string> {
+export async function withdrawFlowerTransaction(
+  ..._args: any[]
+): Promise<string> {
   throw new Error(WEB2_UNAVAILABLE);
 }

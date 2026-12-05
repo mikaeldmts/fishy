@@ -21,12 +21,13 @@ export default async function handler(req: any, res: any) {
     await ensureSchema();
     const pool = getPool();
 
+    // Matched on the indexed username_lower column; `lower(username)` can't use
+    // the index and scans every user on each attempt.
     const result = await pool.query(
       `SELECT u.id, u.username, u.password_hash, f.id AS farm_id
        FROM users u
        LEFT JOIN farms f ON f.user_id = u.id
-       WHERE lower(u.username) = lower($1)
-       ORDER BY f.id
+       WHERE u.username_lower = lower($1)
        LIMIT 1`,
       [name],
     );

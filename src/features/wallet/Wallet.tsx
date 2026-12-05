@@ -105,9 +105,9 @@ export const SelectChainDropdown: React.FC<SelectChainDropdownProps> = ({
  * Web2 build: there is no on-chain gate. Anything that needs a wallet is
  * unreachable through the UI, so this simply renders its children.
  */
-export const GameWallet: React.FC<PropsWithChildren<Props>> = ({ children }) => (
-  <>{children}</>
-);
+export const GameWallet: React.FC<PropsWithChildren<Props>> = ({
+  children,
+}) => <>{children}</>;
 
 export const Wallet: React.FC<PropsWithChildren<Props>> = ({ children }) => (
   <>{children}</>

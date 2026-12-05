@@ -42,7 +42,9 @@ export const useSignMessage = (): {
   error: null;
 } => ({ mutate: () => {}, isPending: false, error: null });
 
-export const useWaitForTransactionReceipt = (_args?: any): {
+export const useWaitForTransactionReceipt = (
+  _args?: any,
+): {
   isSuccess: boolean;
   isError: boolean;
   isLoading: boolean;

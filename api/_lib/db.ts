@@ -59,7 +59,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
-  username_lower TEXT UNIQUE NOT NULL,
+  username_lower TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -72,6 +72,15 @@ CREATE TABLE IF NOT EXISTS farms (
   afk_routine JSONB,
   last_synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Databases created from api/schema.sql (before username_lower existed) never
+-- get the column from CREATE TABLE IF NOT EXISTS, so add and fill it here:
+-- without it every registration fails, and login has to scan the table.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username_lower TEXT;
+UPDATE users SET username_lower = lower(username)
+  WHERE username_lower IS DISTINCT FROM lower(username);
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx
+  ON users (username_lower);
 `;
 
 let schemaReady: Promise<void> | undefined;

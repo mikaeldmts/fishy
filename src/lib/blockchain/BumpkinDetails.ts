@@ -6,6 +6,8 @@ export type OnChainBumpkin = {
   [key: string]: any;
 };
 
-export async function loadBumpkins(_account?: string): Promise<OnChainBumpkin[]> {
+export async function loadBumpkins(
+  _account?: string,
+): Promise<OnChainBumpkin[]> {
   return [];
 }
