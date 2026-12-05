@@ -53,7 +53,11 @@ const BUD_CONTRACT = import.meta.env.VITE_BUD_CONTRACT as string;
 const SEAL_CONTRACT = import.meta.env.VITE_SEAL_CONTRACT as string;
 const ALCHEMY_RPC = import.meta.env.VITE_ALCHEMY_RPC as string;
 const ALCHEMY_KEY = import.meta.env.VITE_ALCHEMY_KEY as string;
-const PROTECTED_IMAGE_URL = import.meta.env.VITE_PRIVATE_IMAGE_URL as string;
+// Public CDN for the SUNNYSIDE art. Falls back to the hosted testnet assets so
+// images render in local and Vercel builds that don't set the env var.
+const PROTECTED_IMAGE_URL =
+  (import.meta.env.VITE_PRIVATE_IMAGE_URL as string) ||
+  "https://sunflower-land.com/testnet-assets";
 const POKO_API_KEY = import.meta.env.VITE_POKO_API_KEY as string;
 const POKO_DIRECT_CHECKOUT_API_KEY = import.meta.env
   .VITE_POKO_DIRECT_CHECKOUT_API_KEY as string;
@@ -86,7 +90,13 @@ const DEQUIPPER_CONTRACT = import.meta.env.VITE_DEQUIPPER_CONTRACT as string;
 const SEQUENCE_ACCESS_KEY = import.meta.env.VITE_SEQUENCE_ACCESS_KEY as string;
 
 const PORTAL_URL = import.meta.env.VITE_ROOM_URL;
-const ANIMATION_URL = import.meta.env.VITE_ANIMATION_URL as string;
+// Renderer for Bumpkin skins (idle/walking sheets and portraits). Without it
+// every outfit URL becomes "undefined/...", so players and NPCs stay as the
+// grey silhouette. Falls back to the testnet renderer used by the preview
+// builds, matching the PROTECTED_IMAGE_URL fallback above.
+const ANIMATION_URL =
+  (import.meta.env.VITE_ANIMATION_URL as string) ||
+  "https://animations-dev.sunflower-land.com";
 
 const WITHDRAW_SFL_CONTRACT = import.meta.env
   .VITE_WITHDRAW_SFL_CONTRACT as string;
