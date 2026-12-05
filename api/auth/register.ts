@@ -74,6 +74,14 @@ export default async function handler(req: any, res: any) {
       client.release();
     }
   } catch (error) {
+    // Two signups racing for the same name both pass the check above; the
+    // unique index on username_lower rejects the loser, which is a taken
+    // name rather than a server error.
+    if ((error as { code?: string })?.code === "23505") {
+      res.status(409).json({ errorCode: "USERNAME_TAKEN" });
+      return;
+    }
+
     // eslint-disable-next-line no-console
     console.error("register failed", error);
     res.status(500).json({ errorCode: "REGISTER_SERVER_ERROR" });

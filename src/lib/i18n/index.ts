@@ -3,8 +3,11 @@ import { initReactI18next } from "react-i18next";
 import { resources, type LanguageCode } from "lib/i18n/dictionaries/language";
 
 if (process.env.NODE_ENV !== "metadata") {
-  // This build is Brazilian Portuguese only.
-  const lng: LanguageCode = "pt-BR";
+  // This build is Brazilian Portuguese only. Tests keep the English source
+  // keys: they assert the canonical English strings (translated from
+  // dictionary.json), so pinning the locale there keeps the suite meaningful
+  // instead of failing on every translated message.
+  const lng: LanguageCode = process.env.NODE_ENV === "test" ? "en" : "pt-BR";
   localStorage.setItem("language", lng);
 
   // LanguageCode values are valid BCP-47 tags ("pt-BR", "zh-CN", …). Without

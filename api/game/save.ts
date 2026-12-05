@@ -22,6 +22,11 @@ export default async function handler(req: any, res: any) {
     await ensureSchema();
 
     const xp = Number(state?.bumpkin?.experience ?? 0);
+    // total_xp is an INT column: a fractional or out-of-range value would be
+    // rejected by Postgres and fail the whole autosave.
+    const totalXp = Number.isFinite(xp)
+      ? Math.min(2_147_483_647, Math.max(0, Math.trunc(xp)))
+      : 0;
 
     const result = await getPool().query(
       `UPDATE farms
@@ -30,7 +35,7 @@ export default async function handler(req: any, res: any) {
            last_synced_at = now()
        WHERE user_id = $1
        RETURNING id, last_synced_at`,
-      [session.userId, JSON.stringify(state), Number.isFinite(xp) ? xp : 0],
+      [session.userId, JSON.stringify(state), totalXp],
     );
 
     if (!result.rowCount) {

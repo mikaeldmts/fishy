@@ -44,14 +44,22 @@ export type OnboardingGameAnalyticEvent =
  * For in-game events, refer to gameAnalytics.ts
  */
 class OnboardingAnalytics {
-  private analytics: Analytics;
+  private analytics: Analytics | null;
 
   public constructor() {
-    this.analytics = getAnalytics(app);
+    // Firebase analytics is optional. Without FIREBASE_* configured (local
+    // dev, a self-hosted build, tests) `getAnalytics` throws, and this module
+    // is imported by the game reducers, so the whole game would fail to load
+    // instead of only losing its telemetry. Events are dropped instead.
+    try {
+      this.analytics = getAnalytics(app);
+    } catch {
+      this.analytics = null;
+    }
   }
 
   public initialise({ id }: { id?: number }) {
-    if (id) {
+    if (id && this.analytics) {
       setUserId(this.analytics, id.toString());
     }
   }
@@ -67,6 +75,8 @@ class OnboardingAnalytics {
     },
     options?: AnalyticsCallOptions,
   ): void {
+    if (!this.analytics) return;
+
     logEvent(
       this.analytics,
       eventName as CustomEventName<OnboardingGameAnalyticEvent>,
