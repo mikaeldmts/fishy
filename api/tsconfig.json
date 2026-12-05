@@ -1,0 +1,22 @@
+{
+  // Serverless functions are plain Node.js handlers, not Vite modules.
+  //
+  // Vercel's Node builder transpiles each file in /api with the nearest
+  // tsconfig.json. Without this file it picks up the app tsconfig, whose
+  // "module": "ESNext" emits `import` statements into .js files that Node then
+  // loads as CommonJS — every function crashed with FUNCTION_INVOCATION_FAILED
+  // before its handler ran (so /api/auth/login answered 500 instead of 405).
+  "compilerOptions": {
+    "target": "ES2021",
+    "lib": ["ES2021"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "types": ["node"]
+  },
+  "include": ["./**/*.ts"]
+}
