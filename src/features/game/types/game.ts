@@ -71,6 +71,7 @@ import type {
 } from "./composters";
 import type { FarmActivityName } from "./farmActivity";
 import type { MilestoneName } from "./milestones";
+import type { AFKState } from "./afk";
 import type {
   AgedFishName,
   PrimeAgedFishName,
@@ -2491,6 +2492,13 @@ export interface GameState {
    * in `gameMachine`.
    */
   tcsAcknowledged?: number;
+
+  /**
+   * AFK routine ("modo AFK"): while it is on the Bumpkin keeps working the
+   * farm and earning experience, including the time the player was away.
+   * Settled once on load — see lib/afk.ts.
+   */
+  afk?: AFKState;
 
   /**
    * Anti-botting captcha progress. The API raises and lowers `required`.

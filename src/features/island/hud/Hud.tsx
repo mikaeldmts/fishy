@@ -12,7 +12,8 @@ import { placeEvent } from "features/game/expansion/placeable/landscapingMachine
 import { TravelButton } from "./components/deliveries/TravelButton";
 import { AuctionCountdown } from "features/retreat/components/auctioneer/AuctionCountdown";
 import { VIPExpiryWidget } from "./components/VIPExpiryWidget";
-import { VersionUpdateWidget } from "./components/VersionUpdateWidget";
+import { AFKWidget } from "./components/AFKWidget";
+import { AFKReportModal } from "./components/AFKReport";
 import type { PlaceableLocation } from "features/game/types/collectibles";
 import { HudContainer } from "components/ui/HudContainer";
 import Decimal from "decimal.js-light";
@@ -145,7 +146,7 @@ const HudComponent: React.FC<{
         <StreamCountdown />
         <AuctionCountdown />
         <VIPExpiryWidget />
-        <VersionUpdateWidget />
+        <AFKWidget />
       </div>
 
       {/* Right side of the HUD */}
@@ -215,6 +216,8 @@ const HudComponent: React.FC<{
         show={showBuyCurrencies}
         onClose={handleCurrenciesModal}
       />
+
+      <AFKReportModal />
     </HudContainer>
   );
 };

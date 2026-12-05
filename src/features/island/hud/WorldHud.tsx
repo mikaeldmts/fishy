@@ -13,7 +13,6 @@ import { Settings } from "./components/Settings";
 import { TravelButton } from "./components/deliveries/TravelButton";
 import { AuctionCountdown } from "features/retreat/components/auctioneer/AuctionCountdown";
 import { VIPExpiryWidget } from "./components/VIPExpiryWidget";
-import { VersionUpdateWidget } from "./components/VersionUpdateWidget";
 import { HudContainer } from "components/ui/HudContainer";
 import { ModalContext } from "features/game/components/modal/ModalProvider";
 import { useAppTranslation } from "lib/i18n/useAppTranslations";
@@ -141,7 +140,6 @@ const HudComponent: React.FC<Props> = ({ server, scene }) => {
           <FloatingIslandCountdown />
           <AuctionCountdown />
           <VIPExpiryWidget />
-          <VersionUpdateWidget />
         </div>
 
         {/* Right side of the HUD*/}

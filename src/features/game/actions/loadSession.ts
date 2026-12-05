@@ -2,6 +2,7 @@ import { CONFIG } from "lib/config";
 import { ERRORS } from "lib/errors";
 import { fetchWithRetry } from "lib/fetchWithRetry";
 import { makeGame } from "../lib/transforms";
+import { settleAFK } from "../lib/afk";
 import type { GameState, Purchase } from "../types/game";
 import type { Announcements } from "../types/announcements";
 import type { Moderation } from "../lib/gameMachine";
@@ -86,21 +87,35 @@ export async function loadSession(request: Request): Promise<Response> {
 
   loadSessionErrors = 0;
 
-  const { farmId, farm } = (await response.json()) as {
+  const { farmId, farm, lastSyncedAt } = (await response.json()) as {
     farmId: number;
     farm: any;
+    lastSyncedAt?: string | null;
   };
 
   saveSession(farmId);
 
+  const game = makeGame({
+    previousInventory: {},
+    previousWardrobe: {},
+    stock: {},
+    ...farm,
+  });
+
+  // The AFK routine keeps working while the farm is closed: settle the time
+  // between the server's last save and now, once, on load. A farm that never
+  // saved has no server timestamp to settle from, so the local clock applies.
+  const lastSynced = Date.parse(lastSyncedAt ?? "");
+
+  const settled = settleAFK({
+    state: game,
+    offline: true,
+    since: Number.isNaN(lastSynced) ? undefined : lastSynced,
+  });
+
   return {
     farmId: String(farmId),
-    game: makeGame({
-      previousInventory: {},
-      previousWardrobe: {},
-      stock: {},
-      ...farm,
-    }),
+    game: settled.state,
     deviceTrackerId: "",
     announcements: {} as Announcements,
     verified: false,

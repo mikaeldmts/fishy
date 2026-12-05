@@ -46,6 +46,7 @@ import { useSound } from "lib/utils/hooks/useSound";
 import { PickServer } from "./plaza-settings/PickServer";
 import { PlazaShaderSettings } from "./plaza-settings/PlazaShaderSettings";
 import { Preferences } from "./general-settings/Preferences";
+import { AFKSettings } from "./general-settings/AFKSettings";
 import { DEV_TimeMachine } from "./developer-options/DEV_TimeMachine";
 import { CONFIG } from "lib/config";
 import { createPortal } from "react-dom";
@@ -472,6 +473,11 @@ export const SETTING_MENUS: Record<SettingMenuId, SettingMenu> = {
     title: translate("gameOptions.generalSettings.notifications"),
     parent: "preferences",
     content: Notifications,
+  },
+  afk: {
+    title: translate("afk.title"),
+    parent: "preferences",
+    content: AFKSettings,
   },
 
   // Developer Options

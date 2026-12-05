@@ -30,6 +30,12 @@ import {
 } from "./landExpansion/bumpkinWave";
 
 import type { GameState } from "../types/game";
+import { toggleAFK, type ToggleAFKAction } from "./afk/toggleAFK";
+import { settleAFKTick, type AFKTickAction } from "./afk/settleAFKTick";
+import {
+  acknowledgeAFKReport,
+  type AcknowledgeAFKReportAction,
+} from "./afk/acknowledgeAFKReport";
 import { claimAirdrop, type ClaimAirdropAction } from "./claimAirdrop";
 import {
   airdropFlower,
@@ -1111,7 +1117,10 @@ export type PlayingEvent =
   | ExpandCaveAction
   | SpeedUpCaveExpansionAction
   | CompleteCaveExpansionAction
-  | BuyCaveMerchantOfferAction;
+  | BuyCaveMerchantOfferAction
+  | ToggleAFKAction
+  | AFKTickAction
+  | AcknowledgeAFKReportAction;
 
 export type LocalVisitingEvent =
   | CollectGarbageAction
@@ -1429,6 +1438,9 @@ export const PLAYING_EVENTS: Handlers<PlayingEvent> = {
   "cave.expansionSpedUp": speedUpCaveExpansion,
   "cave.expansionCompleted": completeCaveExpansion,
   "cave.merchantOfferBought": buyCaveMerchantOffer,
+  "afk.toggled": toggleAFK,
+  "afk.ticked": settleAFKTick,
+  "afk.reportSeen": acknowledgeAFKReport,
 };
 
 export const LOCAL_VISITING_EVENTS: Handlers<LocalVisitingEvent> = {

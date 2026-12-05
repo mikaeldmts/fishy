@@ -40,6 +40,7 @@ export type SettingMenuId =
   | "behaviour"
   | "audio"
   | "notifications"
+  | "afk"
 
   // Amoy Testnet Actions
   | "playerSearch"

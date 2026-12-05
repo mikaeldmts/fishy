@@ -157,5 +157,6 @@ export function makeGame(farm: any): GameState {
     saltFarm: farm.saltFarm ?? { level: 0, nodes: {} },
     sculptures: farm.sculptures,
     tcsAcknowledged: farm.tcsAcknowledged,
+    afk: farm.afk,
   };
 }

@@ -24,6 +24,11 @@ export const Preferences: React.FC<ContentComponentProps> = ({
 
   const buttons: { id: string; label: string; onClick: () => void }[] = [
     {
+      id: "afk",
+      label: t("afk.title"),
+      onClick: () => onSubMenuClick("afk"),
+    },
+    {
       id: "appearance",
       label: t("gameOptions.generalSettings.appearance"),
       onClick: () => onSubMenuClick("appearance"),
